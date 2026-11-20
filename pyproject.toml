@@ -1,0 +1,21 @@
+[project]
+name = "dsan6000-project"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "boto3>=1.44.7",
+    "ipykernel>=7.4.0",
+    "pandas>=3.1.1",
+]
+
+[project.scripts]
+dsan6000-project = "dsan6000_project:main"
+
+[build-system]
+requires = ["uv_build>=0.12.17,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv]
+package = false
