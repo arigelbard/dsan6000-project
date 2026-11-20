@@ -8,6 +8,7 @@ dependencies = [
     "boto3>=1.44.7",
     "ipykernel>=7.4.0",
     "pandas>=3.1.1",
+    "polars>=2.1.0",
     "s3fs>=0.4.2",
 ]
 
