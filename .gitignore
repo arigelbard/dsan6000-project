@@ -1,2 +1,11 @@
+# environments, data, secrets
 .venv/
 data/
+*.parquet
+.env
+references/
+
+# local AGENTS files
+CLAUDE.local.md
+.claude/settings.local.json
+
