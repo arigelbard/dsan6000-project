@@ -9,3 +9,5 @@ references/
 CLAUDE.local.md
 .claude/settings.local.json
 
+# MacOS files
+.DS_Store
