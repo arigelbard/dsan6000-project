@@ -1,0 +1,9 @@
+code,transport_mode_es,transport_mode
+1,Marítimo,Sea
+2,Férreo,Rail
+3,Terrestre,Road
+4,Aéreo,Air
+5,Correo,Mail
+7,Instalaciones de transporte fijas (tuberías / cable),Fixed installations (pipeline / cable)
+8,Vías navegables interiores,Inland waterway
+9,Otro modo de transporte,Other
