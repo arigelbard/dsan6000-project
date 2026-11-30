@@ -117,8 +117,8 @@ html{scroll-padding-top:24px}
       <tr><td>Quarantined (32 rows)</td><td>Malformed lines (28) and blank rows (4)</td></tr>
       <tr><td>Repaired</td><td>July 2023 and August 2024 product codes, February 2023 tariff duties, importer city codes, missing departments. All but the July 2023 repair leave a warning</td></tr>
       <tr><td>Kept, with a warning</td><td>Zero weights, net weight above gross, CIF of zero or less, FOB above CIF, tariff above 100%, zero quantity, net weight exactly 90% of gross, unusual exchange rate, exact duplicate lines, unmatched country codes</td></tr>
-      <tr><td>Kept, but left out of one signal</td><td>Price: CIF or weight not positive, net above gross, under 1 kg. Sector: no importer ID (firm) or no city (city). Agreement: no claim, unclear code or unknown origin. Routing: any of the three countries unknown</td></tr>
-      <tr><td>Kept and marked as a separate group</td><td>Colombian or free-zone origin (<code>FZ</code> in the ISO3 columns)</td></tr>
+      <tr><td>Kept, but left out of one signal</td><td>Price: CIF or weight not positive, net above gross, under 1 kg. Sector: no importer ID or a malformed one (firm), or no city (city). Agreement: no claim, unclear code or unknown origin. Routing: any of the three countries unknown</td></tr>
+      <tr><td>Kept and marked as a separate group</td><td>Colombian or free-zone origin (<code>FZ</code> in the ISO3 columns), in the price and agreement tables. The routing table also counts shipped-from. The sector table has no such group</td></tr>
     </tbody>
   </table>
   <p>Quarantine columns: <code>source_file</code>, <code>reason</code>, <code>raw_line</code>, <code>year</code>, <code>month</code>. In every month, clean rows plus quarantined rows equal the raw row count.</p>
