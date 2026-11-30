@@ -1,0 +1,326 @@
+# Data dictionary: cleaned Colombian import tables
+
+Colombian import declarations (DANE microdata), 2012–2025, cleaned in two steps:
+
+1. `code/cleaning/data-cleaning.ipynb`: shared cleaning of the raw files
+2. `code/cleaning/signal-cleaning.ipynb`: extra cleaning for each risk signal
+
+All tables are Parquet in `s3a://colombia-import-fraud-data/`, in `year=…/month=…` folders.
+
+| Table | Rows | Use it for |
+|---|---|---|
+| [`fact_imports`](#fact_imports) | 45,341,304 | The full cleaned data |
+| [`signal_eligibility`](#signal_eligibility) | 45,341,304 | Which signal can use each row, and why not |
+| [`quarantine`](#quarantine) | 32 | Rows no signal can use |
+| [`qa_summary`](#qa_summary) | 168 | Monthly checks |
+| [`routing_inputs`](#routing_inputs) | 45,339,647 | Routing mismatch |
+| [`agreement_inputs`](#agreement_inputs) | 6,572,215 | Trade agreement origin |
+| [`price_inputs`](#price_inputs) | 38,866,911 | Price anomaly |
+| [`sector_inputs`](#sector_inputs) | 45,269,057 | Sector–product mismatch |
+
+**How to read this**
+
+- **Types:** `string`, `double` (decimal number), `int`/`bigint` (whole number), `boolean` (true/false), `array<string>` (a list).
+- **Missing** is the share of rows where the column is empty (null), measured on the files in the bucket on 2026-11-30.
+- **`FZ`** in a country column means a Colombian free zone.
+- **Where meanings come from:** DANE's variable list for the raw columns. Unit, class and agreement meanings marked *inferred* or *probably* are ours.
+
+## fact_imports
+
+One row per import declaration line, 2012–2025. Holds DANE's 44 columns under English names (the DANE code is in brackets), repaired values, derived columns and warnings. No usable row is dropped for one signal's sake.
+
+45,341,304 rows, 64 columns.
+
+| Column | Type | Missing % | Meaning |
+|---|---|---|---|
+| `line_id` | bigint | 0 | Unique row ID. Hash of the source file name and the row's original text, plus a counter for identical rows. **Join key for every signal table.** Same on every rerun |
+| `quarter` | int | 0 | Calendar quarter, 1–4 |
+| `process_yymm` | string | <0.01 (1 rows) | Processing date as `YYMM` (`2503` = March 2025) [FECH] |
+| `importer_city_code` | string | 6.74 | Importer's city, 5-digit DANE code; repaired where possible. Empty for all of 2012 [CUIDAIMP] |
+| `customs_office` | string | 0 | Customs office, 2 digits; names in `code/lookups/customs_offices.csv` [ADUA] |
+| `exporter_city` | string | 0.09 | Exporter's city, free text [CUIDAEXP] |
+| `origin_country` | string | 0 | Country where the goods were made. Original code: DIAN codes until Dec 2024, ISO numeric from Jan 2025. Use `origin_country_iso3` [PAISGEN] |
+| `economic_activity` | string | 94.42 | Importer's economic activity. Filled in only 11 scattered months, so mostly empty [ACTECON] |
+| `shipped_from_country` | string | 0 | Country the goods were shipped from, original code [PAISPRO] |
+| `customs_admin_code` | string | 0 | Customs administration office, 2 digits [CODADAD] |
+| `purchase_country` | string | 0 | Country of the seller, original code [PAISCOM] |
+| `customs_value_usd` | double | 0 | Value used as the basis for customs duties, USD [VADUA] |
+| `dest_department` | string | 0.42 | Colombian department the goods go to, 2 digits [DEPTODES] |
+| `value_adjustment_usd` | double | 0 | Adjustment to the declared value, USD [VRAJUS] |
+| `transport_mode` | string | 0 | 1 sea, 2 rail, 3 road, 4 air, 5 mail, 7 fixed installations (pipeline/cable), 8 inland waterway, 9 other. Code 6 (about 1,500 rows) isn't in our code list [VIATRANS] |
+| `vat_base_cop` | double | 0 | Amount VAT is calculated on, COP [BASEIVA] |
+| `vessel_flag` | string | 0 | Flag of the transport vehicle, original code. Meaningful for sea only [BANDERA] |
+| `other_charges_pct` | double | 0 | Rate for other charges, % [OTROSP] |
+| `customs_regime` | string | 0 | Customs regime, e.g. `C100`. The first characters carry the meaning; see `code/lookups/regime_prefixes.csv`. `C2…` = from a free trade zone [REGIMEN] |
+| `other_charges_base` | double | 0 | Amount other charges are calculated on [OTROSBASE] |
+| `trade_agreement` | string | 85.48 | Trade agreement code claimed, 3 digits. Empty = no claim (`000` and `N/A` count as no claim) [ACUERDO] |
+| `total_vat_and_other_cop` | double | 0 | Total VAT and other charges, COP [TOTALIVAYO] |
+| `gross_weight_kg` | double | 0 | Weight with packaging, kg [PBK] |
+| `insurance_usd` | double | 0 | Insurance, USD [SEGUROS] |
+| `net_weight_kg` | double | 0 | Weight without packaging, kg [PNK] |
+| `other_expenses_usd` | double | 0 | Other costs, USD [OTROSG]. CIF = FOB + freight + insurance + other expenses |
+| `quantity` | double | 0 | Number of units, in `unit_code` [CANU]. Zero or rounded in some months of 2024–25 |
+| `entry_place` | string | 0.26 | Place of entry as written [LUIN] |
+| `unit_code` | string | 0 | Unit of `quantity` (`U`, `KG`, `M2`, `2U`, `M3`, `L`, …) [CODA] |
+| `entry_place_code` | string | <0.01 (19 rows) | Place of entry code, e.g. `BOG` [CODLUIN] |
+| `tariff_line` | string | 0 | Product code, 10 digits. Repaired for Jul 2023 and Aug 2024 [NABAN] |
+| `importer_department` | string | 0.32 | Importer's department, 2 digits; filled from the city when missing [DEPIM] |
+| `fob_usd` | double | 0 | Value before freight and insurance, USD [VAFODO] |
+| `exporter_country` | string | 0.01 | Exporter's country, original code [COPAEX] |
+| `freight_usd` | double | 0 | Freight, USD [FLETE] |
+| `import_type` | string | 0 | Import type `1`–`9`, `99`; rare junk values become `other` [TIPOIM] |
+| `cif_usd` | double | 0 | Value with freight and insurance, USD [VACID] |
+| `tariff_rate_pct` | double | 0 | Tariff rate, % [PORARA] |
+| `cif_cop` | double | 0 | CIF value in Colombian pesos [VACIP] |
+| `tariff_duties_cop` | double | 0 | Tariff duties, COP. **February 2023 is rebuilt** as total VAT and other charges minus VAT [DEREL] |
+| `vat_cop` | double | 0 | VAT on the import, COP [IMP1] |
+| `importer_tax_id` | string | 24.31 | Importer's tax ID, leading zeros removed. Published only until Nov 2022. **About 3,800 rows in Jan–Jun 2017 still have extra zeros at the end; use `sector_inputs.importer_id`** [NIT] |
+| `other_duties` | double | 0 | Duties other than the tariff [OTDER]. DANE doesn't state the unit |
+| `tax_id_check_digit` | string | 24.31 | Check digit of the tax ID, until Nov 2022 [DIGV] |
+| `importer_class` | string | <0.01 (27 rows) | `P` (probably private), `M` (mixed), `O` (official), or `1`, `2`, `3`; rare values become `other`. The meaning is inferred, not documented [CLASE] |
+| `importer_name` | string | 24.31 | Importer's name, until Nov 2022 [RZIMPO] |
+| `hs2` | string | 0 | First 2 digits of `tariff_line` (chapter) |
+| `hs4` | string | 0 | First 4 digits |
+| `hs6` | string | 0 | First 6 digits |
+| `entry_place_name` | string | <0.01 (49 rows) | One clean name per `entry_place_code` |
+| `origin_country_iso3` | string | <0.01 (484 rows) | Origin as an ISO3 country; `FZ` = Colombian free zone; empty = code not matched |
+| `shipped_from_country_iso3` | string | <0.01 (1,316 rows) | Shipped-from country, same coding |
+| `purchase_country_iso3` | string | <0.01 (576 rows) | Purchase country, same coding |
+| `exporter_country_iso3` | string | 0.01 | Exporter's country, same coding |
+| `vessel_flag_iso3` | string | 0.03 | Vessel flag, same coding. `000` becomes empty |
+| `unit_value_usd_kg` | double | <0.01 (120 rows) | `cif_usd` ÷ `net_weight_kg`. Empty if the weight is zero |
+| `net_gross_ratio` | double | <0.01 (119 rows) | `net_weight_kg` ÷ `gross_weight_kg` |
+| `freight_share` | double | <0.01 (28 rows) | `freight_usd` ÷ `cif_usd` |
+| `n_route_countries` | int | <0.01 (1,657 rows) | How many different countries among origin, shipped-from and purchase (1–3). Empty if any is unknown |
+| `agreement_claimed` | boolean | 0 | True if `trade_agreement` is filled in |
+| `dq_warnings` | array<string> | 0 | List of warnings on the row (see the table below) |
+| `source_file` | string | 0 | Raw file the row came from |
+| `year` | int | 0 | Year (folder) |
+| `month` | int | 0 | Month (folder) |
+
+## signal_eligibility
+
+One row per row of `fact_imports`: can each signal use it, and if not, why. A **note** marks usable rows that need separate treatment. Join on `line_id`.
+
+45,341,304 rows, 16 columns.
+
+| Column | Type | Missing % | Meaning |
+|---|---|---|---|
+| `line_id` | bigint | 0 | Join key |
+| `price_usable` | boolean | 0 | Price signal can use the row |
+| `price_reason` | string | 85.72 | Why not: `cif_not_positive`, `weight_not_positive`, `net_above_gross`, `under_1kg` |
+| `sector_firm_usable` | boolean | 0 | Firm version can use the row, by the shared cleaning only. `sector_inputs.firm_usable` also drops malformed IDs |
+| `sector_firm_reason` | string | 75.69 | Why not: `no_importer_id` |
+| `sector_city_usable` | boolean | 0 | City version can use the row |
+| `sector_city_reason` | string | 93.26 | Why not: `no_importer_city` |
+| `agreement_usable` | boolean | 0 | Trade agreement signal can use the row |
+| `agreement_reason` | string | 14.49 | Why not: `no_claim`, `agreement_code_unclear`, `origin_unknown` |
+| `routing_usable` | boolean | 0 | Routing signal can use the row |
+| `routing_reason` | string | 100 | Why not: `country_unknown` |
+| `price_notes` | array<string> | 0 | List: `colombian_or_free_zone_origin`, `one_kg_high_value`, `net_weight_estimated` |
+| `agreement_notes` | array<string> | 0 | List: `colombian_or_free_zone_origin`, `venezuela_andean_transition`, `tariff_above_100` |
+| `routing_notes` | array<string> | 0 | List: `colombian_or_free_zone`, `el_salvador_panama_exporter` |
+| `year` | int | 0 | Year (folder) |
+| `month` | int | 0 | Month (folder) |
+
+## quarantine
+
+The 32 rows no signal can use.
+
+32 rows, 5 columns.
+
+| Column | Type | Missing % | Meaning |
+|---|---|---|---|
+| `source_file` | string | 0 | Raw file |
+| `reason` | string | 0 | `malformed_line` (28 rows) or `blank_row` (4 rows) |
+| `raw_line` | string | 0 | Original text (for blank rows, the parsed columns as JSON) |
+| `year` | int | 0 | Year (folder) |
+| `month` | int | 0 | Month (folder) |
+
+## qa_summary
+
+One row per month: counts and checks from the cleaning run.
+
+168 rows, 18 columns.
+
+| Column | Type | Missing % | Meaning |
+|---|---|---|---|
+| `cif_usd` | double | 0 | Total CIF, USD |
+| `distinct_ids` | bigint | 0 | Distinct `line_id` values (should equal `fact_rows`) |
+| `duty_identity` | double | 0 | Share of rows where duties = rate × CIF, within 1% or 1,000 COP |
+| `encoding` | string | 0 | Encoding of the raw file |
+| `fact_rows` | bigint | 0 | Rows kept |
+| `fx_median` | double | 0 | Median pesos per dollar (CIF COP ÷ CIF USD, rows over USD 100) |
+| `n_cols` | bigint | 0 | Columns in the raw file (44, then 41) |
+| `net_weight_kg` | double | 0 | Total net weight, kg |
+| `quarantined` | bigint | 0 | Rows quarantined |
+| `raw_lines` | bigint | 0 | Rows in the raw file (= kept + quarantined) |
+| `seconds` | double | 0 | Processing time |
+| `sep` | string | 0 | Separator in the raw file |
+| `share_ch01_09` | double | 0 | Share of rows in chapters 01–09 (catches lost zeros) |
+| `style_conflicts` | string | 0 | Columns with mixed number styles; empty = none |
+| `tax_identity` | double | 0 | Share of rows where VAT + duties = total VAT and other charges |
+| `warnings` | string | 0 | Count of each warning, as JSON text |
+| `year` | int | 0 | Year (folder) |
+| `month` | int | 0 | Month (folder) |
+
+## routing_inputs
+
+**Routing mismatch.** Every row with known origin, shipped-from and purchase countries.
+
+45,339,647 rows, 18 columns.
+
+| Column | Type | Missing % | Meaning |
+|---|---|---|---|
+| `line_id` | bigint | 0 | Join key to `fact_imports` |
+| `hs2` | string | 0 | Product chapter |
+| `hs4` | string | 0 | Product heading |
+| `cif_usd` | double | 0 | CIF value, USD |
+| `origin` | string | 0 | Origin, ISO3 (`FZ` = free zone) |
+| `shipped_from` | string | 0 | Shipped-from country, ISO3 |
+| `purchase` | string | 0 | Purchase country, ISO3 |
+| `exporter` | string | 0.01 | Exporter's country, ISO3; can be empty |
+| `n_route_countries` | int | 0 | Different countries among origin, shipped-from and purchase (1–3) |
+| `route_group` | string | 0 | `free_zone_or_colombia` if origin or shipped-from is Colombia or a free zone; otherwise `foreign`. Score separately |
+| `shipped_from_doubtful` | boolean | 0 | Shipped from El Salvador but exporter's city is in Panama. The cause is unknown |
+| `transport_mode` | string | 0 | See `fact_imports` |
+| `customs_office` | string | 0 | See `fact_imports` |
+| `entry_type` | string | 0 | `land_border` (border office **and** road), `road_inland` (other road), `sea`, `air`, `other` |
+| `vessel_flag` | string | 53.41 | Flag, ISO3, sea only. Empty if not sea, unknown or a free zone (about half of rows aren't sea) |
+| `vessel_flag_reliable` | boolean | 0 | False if there is no flag or it's Colombia (11–29% of sea rows a year) |
+| `year` | int | 0 | Year (folder) |
+| `month` | int | 0 | Month (folder) |
+
+## agreement_inputs
+
+**Trade agreement origin.** Only rows that claim an agreement we can name, with a known origin. No membership dates: whether a claim is valid is scoring.
+
+6,572,215 rows, 22 columns.
+
+| Column | Type | Missing % | Meaning |
+|---|---|---|---|
+| `line_id` | bigint | 0 | Join key to `fact_imports` |
+| `hs2` | string | 0 | Product chapter |
+| `hs4` | string | 0 | Product heading |
+| `hs6` | string | 0 | Product subheading |
+| `tariff_line` | string | 0 | 10-digit product code |
+| `cif_usd` | double | 0 | CIF value, USD |
+| `cif_cop` | double | 0 | CIF value, COP |
+| `agreement_code` | string | 0 | Claimed code |
+| `agreement` | string | 0 | Name of the agreement; several codes can mean the same one |
+| `origin` | string | 0 | Origin, ISO3 |
+| `shipped_from` | string | <0.01 (54 rows) | Shipped-from country, ISO3 |
+| `exporter` | string | <0.01 (187 rows) | Exporter's country, ISO3 |
+| `customs_regime` | string | 0 | See `fact_imports` |
+| `origin_group` | string | 0 | `colombia_or_free_zone` or `foreign`. Score separately |
+| `venezuela_transition` | boolean | 0 | Venezuelan goods under the Andean code, 2012–13 |
+| `tariff_rate_pct` | double | 0 | Tariff rate, % |
+| `duties_cop` | double | 0 | Tariff duties, COP (February 2023 rebuilt) |
+| `tariff_above_100` | boolean | 0 | Rate above 100%; leave out of usual rates |
+| `duty_not_rate_x_cif` | boolean | 0 | Duties differ from rate × CIF by more than 1% and 1,000 COP |
+| `duties_rebuilt` | boolean | 0 | True for the February 2023 rows |
+| `year` | int | 0 | Year (folder) |
+| `month` | int | 0 | Month (folder) |
+
+## price_inputs
+
+**Price anomaly.** Rows with a positive CIF and weight, net weight not above gross, and net weight of at least 1 kg.
+
+38,866,911 rows, 27 columns.
+
+| Column | Type | Missing % | Meaning |
+|---|---|---|---|
+| `line_id` | bigint | 0 | Join key to `fact_imports` |
+| `tariff_line` | string | 0 | 10-digit product code |
+| `hs2` | string | 0 | Product chapter |
+| `hs4` | string | 0 | Product heading |
+| `hs6` | string | 0 | Product subheading |
+| `origin` | string | <0.01 (440 rows) | Origin, ISO3; can be empty |
+| `origin_group` | string | 0 | `colombia_or_free_zone` or `foreign`. Score separately |
+| `shipped_from_country_iso3` | string | <0.01 (1,259 rows) | Shipped-from country, ISO3 |
+| `transport_mode` | string | 0 | See `fact_imports` |
+| `customs_office` | string | 0 | See `fact_imports` |
+| `cif_usd` | double | 0 | CIF value, USD |
+| `fob_usd` | double | 0 | FOB value, USD |
+| `freight_share` | double | 0 | Freight ÷ CIF |
+| `net_weight_kg` | double | 0 | Net weight, kg |
+| `net_gross_ratio` | double | 0 | Net ÷ gross weight |
+| `unit_value_usd_kg` | double | 0 | **CIF USD per net kg, the price measure** |
+| `quantity` | double | <0.01 (1,475 rows) | Units; emptied when zero |
+| `unit_code` | string | 0 | Unit of `quantity` |
+| `quantity_reliable` | boolean | 0 | False if quantity is zero or the month has rounded quantities (Mar–Apr 2024; Jan, Jul, Dec 2025) |
+| `net_weight_estimated` | boolean | 0 | Net weight is exactly 90% of gross (32% of rows). Compare results with and without these |
+| `one_kg_high_value` | boolean | 0 | Exactly 1 kg and over USD 10,000: likely a placeholder weight |
+| `weight_not_meaningful` | boolean | 0 | Electricity (HS4 2716): price per kg means nothing |
+| `fx_outlier` | boolean | 0 | See warnings below |
+| `tariff_line_ambiguous` | boolean | 0 | See warnings below |
+| `dup_line` | boolean | 0 | See warnings below |
+| `year` | int | 0 | Year (folder) |
+| `month` | int | 0 | Month (folder) |
+
+## sector_inputs
+
+**Sector–product mismatch.** Two versions are under discussion, so one table serves both; it doesn't choose between them.
+
+45,269,057 rows, 20 columns.
+
+| Column | Type | Missing % | Meaning |
+|---|---|---|---|
+| `line_id` | bigint | 0 | Join key to `fact_imports` |
+| `hs2` | string | 0 | Product chapter |
+| `hs4` | string | 0 | Product heading |
+| `hs6` | string | 0 | Product subheading |
+| `tariff_line` | string | 0 | 10-digit product code |
+| `cif_usd` | double | 0 | CIF value, USD |
+| `importer_class` | string | <0.01 (26 rows) | See `fact_imports` |
+| `importer_id` | string | 24.19 | Importer's tax ID, cleaned; until Nov 2022 |
+| `importer_id_repaired` | boolean | 0 | Extra zeros were removed from the end (Jan–Jun 2017) |
+| `firm_usable` | boolean | 0 | Firm version can use the row |
+| `firm_reason` | string | 75.81 | Why not: `no_importer_id`, `importer_id_malformed` (over 10 digits) |
+| `importer_city_code` | string | 6.6 | Importer's city, 5 digits; from 2013 |
+| `importer_department` | string | 0.2 | Importer's department, 2 digits |
+| `city_usable` | boolean | 0 | City version can use the row |
+| `city_reason` | string | 93.4 | Why not: `no_importer_city` |
+| `city_repaired` | boolean | 0 | City code was repaired |
+| `city_department_mismatch` | boolean | 0 | City and department disagree |
+| `tariff_line_ambiguous` | boolean | 0 | See warnings below |
+| `year` | int | 0 | Year (folder) |
+| `month` | int | 0 | Month (folder) |
+
+## Warnings in `dq_warnings`
+
+Nothing is dropped because of a warning.
+
+| Warning | Meaning |
+|---|---|
+| `unparsed_number` | A number could not be read |
+| `tariff_line_bad` | Product code isn't 10 digits |
+| `tariff_line_repaired` | August 2024 code repaired |
+| `tariff_line_ambiguous` | August 2024 code is real either way; kept as written |
+| `duties_rebuilt` | February 2023 duties rebuilt |
+| `city_repaired` | City code rebuilt from the department |
+| `city_invalid` | City code not recognized, so emptied |
+| `department_invalid` | Department code not recognized, so emptied unless the city gave it |
+| `department_from_city` | Department filled in from the city |
+| `city_department_mismatch` | City and department disagree |
+| `unmapped_country` | Origin, shipped-from, purchase or exporter country code not matched |
+| `agreement_code_unclear` | Claimed code we can't name |
+| `weight_not_positive` | Net or gross weight is zero or less |
+| `net_above_gross` | Net weight above gross by more than 0.1% |
+| `cif_not_positive` | CIF is zero or less |
+| `fob_above_cif` | FOB above CIF |
+| `tariff_above_100` | Tariff rate above 100% |
+| `quantity_zero` | Quantity is zero or less |
+| `net_weight_estimated` | Net weight is exactly 90% of gross, so probably estimated |
+| `fx_outlier` | Exchange rate more than 25% from the month's median |
+| `cif_parts_mismatch` | CIF isn't FOB + freight + insurance + other expenses, within 1% |
+| `date_mismatch` | Processing date doesn't match the file's month |
+| `dup_line` | Exact duplicate of another row (every copy but one is marked) |
+
+## Example: score routing with the shared data
+
+```python
+r = spark.read.parquet("s3a://colombia-import-fraud-data/routing_inputs")
+f = spark.read.parquet("s3a://colombia-import-fraud-data/fact_imports").select("line_id", "importer_department")
+r.join(f, "line_id")
+```
