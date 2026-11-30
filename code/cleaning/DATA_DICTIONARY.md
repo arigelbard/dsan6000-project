@@ -195,7 +195,7 @@ One row per month: counts and checks from the cleaning run.
 
 **Trade agreement origin.** Only rows that claim an agreement we can name, with a known origin. No membership dates: whether a claim is valid is scoring.
 
-6,572,215 rows, 22 columns.
+6,572,215 rows, 23 columns.
 
 | Column | Type | Missing % | Meaning |
 |---|---|---|---|
@@ -210,6 +210,7 @@ One row per month: counts and checks from the cleaning run.
 | `agreement` | string | 0 | Name of the agreement; several codes can mean the same one |
 | `origin` | string | 0 | Origin, ISO3 |
 | `shipped_from` | string | <0.01 (54 rows) | Shipped-from country, ISO3 |
+| `purchase` | string | <0.01 (137 rows) | Purchase country, ISO3 |
 | `exporter` | string | <0.01 (187 rows) | Exporter's country, ISO3 |
 | `customs_regime` | string | 0 | See `fact_imports` |
 | `origin_group` | string | 0 | `colombia_or_free_zone` or `foreign`. Score separately |
