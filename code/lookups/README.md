@@ -21,3 +21,15 @@
 - 897 "Zona Neutral Palestina" is mapped to Palestine (`PSE` / 275). This mapping is unconfirmed.
 - The PDF list is older. It has no entries for Serbia, Montenegro, South Sudan, Curaçao, Sint Maarten or Bonaire, so DIAN codes for those may show up in the data without a match. The baseline EDA (section 5) checks which country codes in the data aren't matched.
 - DANE says the trade data switched to the UN M49 standard (whose numeric codes match ISO 3166-1 numeric) starting with January 2025 data (Resolución DANE 2386 de 2023). Section 5 checks this against the data.
+
+## Lookups added for the cleaning notebook (`code/cleaning/data-cleaning.ipynb`)
+
+All five were built from the import data itself on 2026-11-29, so treat them as inferred, not official.
+
+| File | What it is | How it was built |
+|---|---|---|
+| `free_zone_codes.csv` | Codes in the country columns that mean a Colombian free zone | 9xx codes where at least 70% of rows use regime `C2xx` (and at least 10 rows; 997–999 left out), plus 130, 631 and 633, whose exporter cities are Colombian and whose regimes are free-zone or processing ones |
+| `dian_country_additions.csv` | DIAN codes missing from the 2012 DIAN list | From exporter cities: 200 is mostly Curaçao, 688 and 729 look like Serbia (729 is the least certain) |
+| `city_codes.csv` | Importer city codes | Codes with at least 20 rows in 2013–2020 whose first two digits match the importer's department |
+| `entry_places.csv` | One name per place-of-entry code | Most common name per code, uppercase and without accents, for codes with at least 20 rows |
+| `tariff_lines_2022_2025.csv` | 10-digit tariff lines in use | All lines in 2022–2025 except August 2024, whose codes are partly corrupted. Used to repair that month |
