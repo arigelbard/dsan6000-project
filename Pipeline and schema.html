@@ -54,28 +54,30 @@ html{scroll-padding-top:24px}
 <header class="band"><div class="wrap">
   <h1>Colombia customs risk pipeline: DAG and data model</h1>
   <p class="lede">A monthly PySpark batch job reads one month of DANE import data from the course bucket, then cleans, models, scores and flags it. Everything it produces lands in our team bucket as Parquet, partitioned by year and month.</p>
+  <p class="lede"><strong>Status, 30 November 2026:</strong> cleaning is built and run for all 168 months (January 2012 to December 2025). Scoring, flagging and analysis are still designs, marked <em>planned</em> below.</p>
   <nav class="scroll" aria-label="Sections">
-    <a href="#pipeline">Pipeline</a><a href="#steps">Each piece</a><a href="#quarantine">Quarantine</a><a href="#schema">Schema</a><a href="#fact">Fact table</a><a href="#dims">Dimensions</a><a href="#partitions">Partitioning</a>
+    <a href="#pipeline">Pipeline</a><a href="#steps">Each piece</a><a href="#quarantine">Quarantine</a><a href="#schema">Schema</a><a href="#fact">Fact table</a><a href="#signal-tables">Signal tables</a><a href="#lookups">Lookups</a><a href="#partitions">Partitioning</a>
   </nav>
 </div></header>
 
 <section class="band" id="pipeline" style="padding-top:0"><div class="wrap">
   <h2>The pipeline runs one month at a time and writes only to our bucket</h2>
   <div class="plate">
-    <div class="diagram" id="d-pipeline" role="img" aria-label="Pipeline DAG from the course S3 bucket through ingest, clean, model, four risk signals, composite score, flag and analysis, with outputs stored in the team S3 bucket."></div>
+    <div class="diagram" id="d-pipeline" role="img" aria-label="Pipeline DAG from the course S3 bucket through ingest, shared cleaning, per-signal cleaning, four risk signals, composite score, flag and analysis, with outputs stored in the team S3 bucket. Scoring, flagging and analysis are planned."></div>
     <div class="plate-bar">
       <div class="legend">
         <span><i class="sw" style="background:#F1EFE8;border-color:#5F5E5A"></i>Source / reference</span>
         <span><i class="sw" style="background:#EEEDFE;border-color:#534AB7"></i>PySpark step</span>
         <span><i class="sw" style="background:#E1F5EE;border-color:#0F6E56"></i>Written to team S3 bucket</span>
+        <span><i class="sw" style="background:#fff;border:1px dashed #534AB7"></i>Planned</span>
       </div>
       <button type="button" data-copy="src-pipeline">Copy Mermaid source</button>
     </div>
   </div>
   <ul class="points">
-    <li><strong>One month per run.</strong> We replay 2012 onward (skipping the missing December 2024 file) as if each month had just been released. A rerun replaces only its own month's partitions.</li>
+    <li><strong>One month per run.</strong> We replay all 168 months, January 2012 to December 2025, as if each had just been released. Finished months are skipped, and a rerun replaces only its own month's folder.</li>
     <li><strong>Two buckets.</strong> We only read from <code>s3a://dsan6000-final/colombia-customs/</code>. Every table we produce goes to our team bucket.</li>
-    <li><strong>Fan-out and fan-in.</strong> The four risk signals are independent branches over the same fact table, combined into one composite score.</li>
+    <li><strong>Fan-out and fan-in.</strong> The four risk signals are independent branches, each reading its own input table, combined into one composite score.</li>
   </ul>
 
   <h3 id="steps">What each piece does</h3>
@@ -84,111 +86,129 @@ html{scroll-padding-top:24px}
     <thead><tr><th>Piece</th><th>Type</th><th>What it is</th></tr></thead>
     <tbody>
       <tr><td>Course S3 bucket (raw)</td><td>Source</td><td>The read-only class bucket holding DANE's monthly import and export files from 2012 onward. We read only the <code>Impo_</code> CSV files and never write here.</td></tr>
-      <tr><td>DANE lookup tables</td><td>Reference</td><td>Tables that translate DANE's numeric codes (countries, customs regimes, units, transport modes, agreements) into readable labels, built from DANE's data dictionary. They also hold our own reference lists, such as agreement membership and known transshipment hubs.</td></tr>
-      <tr><td>Ingest month</td><td>PySpark step</td><td>Reads one month's import CSV into Spark with every column kept as text, so nothing is lost before validation. Lines that don't parse are set aside for quarantine.</td></tr>
-      <tr><td>Clean and standardize</td><td>PySpark step</td><td>Renames the Spanish columns to English, converts types, turns the old missing-value marker into null, converts country codes to ISO3 and decodes coded values with the lookup tables. It then runs the hard quality checks and splits rows into clean and quarantined.</td></tr>
-      <tr><td>Quarantine table</td><td>Team bucket</td><td>Rows that can't be scored, such as unparseable lines, missing or non-positive values, or net weight above gross weight. Each row keeps its original contents and the checks it failed, so data problems are counted and reported, not silently dropped.</td></tr>
-      <tr><td>Model</td><td>PySpark step</td><td>Shapes the clean rows into the star schema: assigns each row a <code>line_id</code>, attaches dimension keys, computes derived fields such as unit value per kg, and records soft issues in <code>dq_warnings</code>.</td></tr>
-      <tr><td>Fact + dimension tables</td><td>Team bucket</td><td>The cleaned, analysis-ready data: <code>fact_imports</code> (one row per declaration line, partitioned by year and month) and the small dimension tables. Every later step reads from here, never from the raw files.</td></tr>
-      <tr><td>Price anomaly</td><td>Risk signal</td><td>Scores how far a shipment's declared price per kg is from what was normally paid for the same product last year, adjusted for shipment size. Targets misinvoicing: under-declaring to cut duties, or over-declaring to move money.</td></tr>
-      <tr><td>Sector mismatch</td><td>Risk signal</td><td>Scores importers bringing in products far outside what their sector normally imports. Targets front companies. Only available through 2022, while importer tax IDs are in the data.</td></tr>
-      <tr><td>Agreement origin</td><td>Risk signal</td><td>Scores rows that claim a trade-agreement tariff preference when the origin, purchase or shipped-from country isn't a member of that agreement. Targets tariff evasion. Applies only to rows that claim a preference.</td></tr>
-      <tr><td>Routing mismatch</td><td>Risk signal</td><td>Scores shipments whose origin, purchase and shipped-from countries all differ, especially when one is a known transshipment hub. Targets routing through third countries to hide where goods really come from.</td></tr>
-      <tr><td>Composite risk score</td><td>PySpark step</td><td>Combines the four 0–1 signal scores into one 0–1 score per transaction with a weighted noisy-OR. One strong signal counts fully, agreement between signals raises the score, and signals that don't apply to a row are skipped instead of counted as zero.</td></tr>
-      <tr><td>Scored transactions</td><td>Team bucket</td><td>Every transaction's four signal scores, the raw values behind them, the composite score and the dollars at stake. Kept separate from the fact table so we can re-score without rewriting the data.</td></tr>
-      <tr><td>Flag</td><td>PySpark step</td><td>Marks a transaction as flagged if its composite score is above the month's cutoff (the 99th percentile of the previous 12 months' scores), or if two or more signals fired. The cutoff is saved in a <code>thresholds</code> table so a rerun gives the same flags.</td></tr>
-      <tr><td>Watchlists</td><td>Team bucket</td><td>The flagged transactions, as review lists for DIAN's analysts: one combined list ranked by dollars at stake, plus one list per signal. Each entry shows which signals fired and the values behind them, so an analyst can decide whether to inspect it. An entry means the transaction is worth a look, not that it is illegal.</td></tr>
-      <tr><td>Analyze multi-year record</td><td>PySpark step</td><td>Studies all flagged transactions across the years: a network of countries and customs offices, spatial clustering by city and department, monthly trends, and k-means groupings of flag types. This produces the findings for leadership and for our final report.</td></tr>
+      <tr><td>DANE lookup tables</td><td>Reference</td><td>Tables that translate DANE's numeric codes (countries, customs regimes, units, transport modes, agreements) into readable labels, in <code>code/lookups/</code>. They come from DIAN and ISO code lists, plus some we built from the import data itself (free-zone codes, city codes, entry places, extra country codes, tariff lines). They also hold agreement membership, without dates. A hub list is not built yet.</td></tr>
+      <tr><td>Ingest month</td><td>PySpark step</td><td>Reads one month's import CSV into Spark with every column kept as text, so nothing is lost before validation. It detects each file's separator, encoding and number style. Lines with the wrong number of fields go to quarantine.</td></tr>
+      <tr><td>Clean and standardize</td><td>PySpark step</td><td>Renames the Spanish columns to English, converts types, turns the old missing-value marker into null, adds ISO3 country codes and repairs known defects (July 2023 and August 2024 product codes, February 2023 duties, city codes). It also assigns each row a <code>line_id</code>, computes derived fields such as unit value per kg, and records issues in <code>dq_warnings</code>.</td></tr>
+      <tr><td>Quarantine table</td><td>Team bucket</td><td>The 32 rows no signal can use: 28 malformed lines and 4 blank rows, with their original text.</td></tr>
+      <tr><td>Fact table</td><td>Team bucket</td><td><code>fact_imports</code>: 45,341,304 cleaned rows, one per declaration line. Every later step starts from here, never from the raw files.</td></tr>
+      <tr><td>Eligibility table</td><td>Team bucket</td><td><code>signal_eligibility</code>: for each row and signal, whether the signal can use the row and, if not, why.</td></tr>
+      <tr><td>QA summary</td><td>Team bucket</td><td><code>qa_summary</code>: one row per month with row counts, totals and checks.</td></tr>
+      <tr><td>Per-signal cleaning</td><td>PySpark step</td><td>Does the cleaning only one signal needs, such as leaving rows under 1 kg out of price or repairing importer tax IDs for sector.</td></tr>
+      <tr><td>Signal input tables</td><td>Team bucket</td><td><code>price_inputs</code>, <code>sector_inputs</code>, <code>agreement_inputs</code> and <code>routing_inputs</code>: the rows and columns each signal scores.</td></tr>
+      <tr><td>Price anomaly</td><td>Risk signal (planned)</td><td>Scores how far a shipment's declared price per kg is from what was normally paid for the same product last year, adjusted for shipment size. Targets misinvoicing: under-declaring to cut duties, or over-declaring to move money.</td></tr>
+      <tr><td>Sector mismatch</td><td>Risk signal (planned)</td><td>Scores imports of products that are unusual for the importer. Targets front companies. The sector field is empty in 94% of rows, so two stand-ins are under discussion: the importing firm's own history (January 2012 to November 2022, while importer tax IDs are published) or the importer's city (2013 onward). <code>sector_inputs</code> supports both; the choice is open.</td></tr>
+      <tr><td>Agreement origin</td><td>Risk signal (planned)</td><td>Scores rows that claim a trade-agreement tariff preference when the origin, purchase or shipped-from country isn't a member of that agreement. Targets tariff evasion. Applies only to rows that claim a preference.</td></tr>
+      <tr><td>Routing mismatch</td><td>Risk signal (planned)</td><td>Scores shipments whose origin, purchase and shipped-from countries all differ, especially when one is a known transshipment hub. Targets routing through third countries to hide where goods really come from.</td></tr>
+      <tr><td>Composite risk score</td><td>PySpark step (planned)</td><td>Combines the four 0–1 signal scores into one 0–1 score per transaction with a weighted noisy-OR. One strong signal counts fully, agreement between signals raises the score, and signals that don't apply to a row are skipped instead of counted as zero.</td></tr>
+      <tr><td>Scored transactions</td><td>Team bucket (planned)</td><td>Every transaction's four signal scores, the raw values behind them, the composite score and the dollars at stake. Kept separate from the fact table so we can re-score without rewriting the data.</td></tr>
+      <tr><td>Flag</td><td>PySpark step (planned)</td><td>Marks a transaction as flagged if its composite score is above the month's cutoff (the 99th percentile of the previous 12 months' scores), or if two or more signals fired. The cutoff is saved in a <code>thresholds</code> table so a rerun gives the same flags.</td></tr>
+      <tr><td>Watchlists</td><td>Team bucket (planned)</td><td>The flagged transactions, as review lists for DIAN's analysts: one combined list ranked by dollars at stake, plus one list per signal. Each entry shows which signals fired and the values behind them, so an analyst can decide whether to inspect it. An entry means the transaction is worth a look, not that it is illegal.</td></tr>
+      <tr><td>Analyze multi-year record</td><td>PySpark step (planned)</td><td>Studies all flagged transactions across the years: a network of countries and customs offices, spatial clustering by city and department, monthly trends, and k-means groupings of flag types. This produces the findings for leadership and for our final report.</td></tr>
     </tbody>
   </table>
 </div></section>
 
 <section class="band" id="quarantine" style="padding-top:0"><div class="wrap">
-  <h2>Only unscorable rows are quarantined</h2>
-  <p>Rows that would break scoring go to <code>quarantine/</code>. Rows with issues that can be legitimate stay in the fact table with a note in <code>dq_warnings</code>.</p>
+  <h2>A row is removed only if no signal can use it</h2>
+  <p>A value that breaks one signal often doesn't matter to another: a zero weight rules out a price per kg but not a route check. So almost everything stays in <code>fact_imports</code>, either repaired or with a note in <code>dq_warnings</code>, and <code>signal_eligibility</code> says which signals can use each row.</p>
   <table class="stack">
-    <thead><tr><th>Hard failure → quarantine</th><th>Soft issue → keep, add a flag</th></tr></thead>
+    <thead><tr><th>What happens</th><th>Cases</th></tr></thead>
     <tbody>
-      <tr><td>Line won't parse, or wrong number of fields</td><td>Exact duplicate rows (same item twice on one declaration)</td></tr>
-      <tr><td>CIF value missing or ≤ 0</td><td>Tariff rate above 100% (real mixed tariffs on apparel, footwear)</td></tr>
-      <tr><td>Net or gross weight ≤ 0</td><td>February 2023 tariff duties (corrupted; excluded from duty analysis only)</td></tr>
-      <tr><td>Net weight greater than gross weight</td><td>Free-zone pseudo-codes in country fields</td></tr>
-      <tr><td>FOB greater than CIF</td><td><code>economic_activity</code> = 0</td></tr>
-      <tr><td>Missing date or tariff line</td><td></td></tr>
+      <tr><td>Quarantined (32 rows)</td><td>Malformed lines (28) and blank rows (4)</td></tr>
+      <tr><td>Repaired</td><td>July 2023 and August 2024 product codes, February 2023 tariff duties, importer city codes, missing departments. All but the July 2023 repair leave a warning</td></tr>
+      <tr><td>Kept, with a warning</td><td>Zero weights, net weight above gross, CIF of zero or less, FOB above CIF, tariff above 100%, zero quantity, net weight exactly 90% of gross, unusual exchange rate, exact duplicate lines, unmatched country codes</td></tr>
+      <tr><td>Kept, but left out of one signal</td><td>Price: CIF or weight not positive, net above gross, under 1 kg. Sector: no importer ID or a malformed one (firm), or no city (city). Agreement: no claim, unclear code or unknown origin. Routing: any of the three countries unknown</td></tr>
+      <tr><td>Kept and marked as a separate group</td><td>Colombian or free-zone origin (<code>FZ</code> in the ISO3 columns), in the price and agreement tables. The routing table also counts shipped-from. The sector table has no such group</td></tr>
     </tbody>
   </table>
-  <p>Quarantine columns: <code>year</code>, <code>month</code>, <code>source_file</code>, <code>stage</code> (parse or validate), <code>failed_checks</code> (array), <code>raw_record</code> (original row as JSON), a few typed key fields, <code>run_id</code>, <code>ingested_at</code>. After each month, clean rows plus quarantined rows must equal the raw row count.</p>
+  <p>Quarantine columns: <code>source_file</code>, <code>reason</code>, <code>raw_line</code>, <code>year</code>, <code>month</code>. In every month, clean rows plus quarantined rows equal the raw row count.</p>
 </div></section>
 
 <section class="band" id="schema" style="padding-top:0"><div class="wrap">
-  <h2>A star schema: one row per declaration line, small dimensions around it</h2>
+  <h2>One fact table, with a table per signal joined on line_id</h2>
   <div class="plate">
-    <div class="diagram" id="d-schema" role="img" aria-label="Entity relationship diagram with fact_imports at the centre, linked to country, tariff line, customs office, geography, agreement, importer and code dimensions, plus an agreement membership bridge table."></div>
-    <div class="plate-bar"><span>Main columns only; full list below.</span><button type="button" data-copy="src-schema">Copy Mermaid source</button></div>
+    <div class="diagram" id="d-schema" role="img" aria-label="Entity relationship diagram with fact_imports at the centre, linked on line_id to signal_eligibility and the price, sector, agreement and routing input tables, with planned scores and watchlist tables."></div>
+    <div class="plate-bar"><span>Main columns only. Every column is in <code style="background:none">code/cleaning/DATA_DICTIONARY.md</code>. Tables marked planned don't exist yet.</span><button type="button" data-copy="src-schema">Copy Mermaid source</button></div>
   </div>
 
   <h3 id="fact">fact_imports</h3>
-  <p><code>line_id</code> is an <code>xxhash64</code> of the source file name and the row's position in the file, so legitimate duplicate lines still get distinct IDs.</p>
+  <p><code>line_id</code> is an <code>xxhash64</code> of the source file name and the row's original text, plus a counter for identical lines. It is unique across all rows and the same on every rerun.</p>
   <table class="stack">
     <thead><tr><th>Group</th><th>Columns</th><th>From</th></tr></thead>
     <tbody id="fact-rows"></tbody>
   </table>
   <ul class="points">
-    <li>Country codes are stored as ISO3 for every year (DANE switched from DIAN codes in January 2025), and 2012–2016 agreement codes get their leading zeros back.</li>
-    <li>Derived ratios are computed once in the Model step, so every signal uses the same formula.</li>
-    <li>Scores live in a separate <code>scores</code> table keyed on <code>line_id</code>, so re-scoring never rewrites facts.</li>
+    <li>Country columns keep their original codes and get an <code>_iso3</code> version for every year (DIAN codes until December 2024, ISO from January 2025). 2012–2016 agreement codes get their leading zeros back.</li>
+    <li>Derived ratios are computed once in the shared cleaning, so every signal uses the same formula.</li>
+    <li>Scores will live in a separate <code>scores</code> table keyed on <code>line_id</code>, so re-scoring never rewrites facts (planned).</li>
     <li>Spanish headers are translated on read, so every year produces the same schema.</li>
   </ul>
 
-  <h3 id="dims">Dimension tables</h3>
+  <h3 id="signal-tables">Signal tables</h3>
+  <p>One row per <code>line_id</code> in each.</p>
   <table class="stack">
-    <thead><tr><th>Table</th><th>Key</th><th>Purpose</th></tr></thead>
-    <tbody id="dim-rows"></tbody>
+    <thead><tr><th>Table</th><th>Rows</th><th>What's in it</th></tr></thead>
+    <tbody id="signal-rows"></tbody>
+  </table>
+
+  <h3 id="lookups">Lookups</h3>
+  <p>Small CSV files in <code>code/lookups/</code>, used by the cleaning notebooks or to label codes in reports. There are no separate dimension tables in the bucket. Sources are in the folder's README.</p>
+  <table class="stack">
+    <thead><tr><th>File</th><th>Key</th><th>Purpose</th></tr></thead>
+    <tbody id="lookup-rows"></tbody>
   </table>
 </div></section>
 
 <section class="band" id="partitions" style="padding-top:0"><div class="wrap">
-  <h2>Partition facts by year and month; leave dimensions whole</h2>
-<pre>s3a://team-bucket/
-├─ fact_imports/   year=2019/month=3/part-0000.parquet
-├─ quarantine/     year=2019/month=3/...
-├─ scores/         year=2019/month=3/...
-├─ watchlists/     signal=price_anomaly/year=2019/month=3/...
-├─ qa_summary/     year=2019/month=3/...
-└─ dims/           dim_country/, dim_tariff_line/, ... (one file each)</pre>
+  <h2>Every table is partitioned by year and month</h2>
+<pre>s3a://colombia-import-fraud-data/
+├─ fact_imports/         year=2019/month=3/*.parquet
+├─ signal_eligibility/   year=2019/month=3/...
+├─ quarantine/           year=2019/month=3/...
+├─ qa_summary/           year=2019/month=3/...
+├─ price_inputs/         year=2019/month=3/...
+├─ sector_inputs/        year=2019/month=3/...
+├─ agreement_inputs/     year=2019/month=3/...
+├─ routing_inputs/       year=2019/month=3/...
+├─ scores/               planned
+└─ watchlists/           planned, signal=price_anomaly/year=2019/month=3/...</pre>
   <ul class="points">
-    <li>Integer <code>year</code> and <code>month</code> partitions match the monthly runs; dynamic partition overwrite keeps reruns safe.</li>
-    <li>No partitions by product, country or office: thousands of tariff lines would mean hundreds of thousands of small files. Each month's file is sorted by <code>tariff_line</code> and <code>origin_country</code> instead, so Parquet statistics still let Spark skip data.</li>
-    <li>Dimensions are single files joined with <code>F.broadcast()</code>. Watchlists add a <code>signal</code> partition because analysts usually open one signal's list.</li>
+    <li>Integer <code>year</code> and <code>month</code> folders match the monthly runs. Each month writes only its own folder, so reruns are safe.</li>
+    <li>No partitions by product, country or office: thousands of tariff lines would mean hundreds of thousands of small files.</li>
+    <li>Watchlists will add a <code>signal</code> partition because analysts usually open one signal's list (planned).</li>
   </ul>
 </div></section>
 
 <script type="text/plain" id="src-pipeline">flowchart TD
   SRC["<b>Course S3 bucket (raw)</b><br/>dsan6000-final/colombia-customs"]:::source
-  LKP["<b>DANE lookup tables</b><br/>Country, regime, unit codes"]:::source
+  LKP["<b>Lookup tables</b><br/>code/lookups"]:::source
   ING["<b>Ingest month</b><br/>Impo CSV into Spark"]:::step
-  CLN["<b>Clean and standardize</b><br/>Rename, decode, QA checks"]:::step
-  MOD["<b>Model</b><br/>Build fact + dimensions"]:::step
-  S1["Price anomaly"]:::step
-  S2["Sector mismatch"]:::step
-  S3["Agreement origin"]:::step
-  S4["Routing mismatch"]:::step
-  CMP["<b>Composite risk score</b><br/>One score per transaction"]:::step
-  FLG["<b>Flag</b><br/>Apply monthly thresholds"]:::step
-  ANA["<b>Analyze multi-year record</b><br/>Network, spatial, trends, k-means"]:::step
+  CLN["<b>Clean and standardize</b><br/>Rename, repair, decode, warn"]:::step
+  SIG["<b>Per-signal cleaning</b><br/>One table per signal"]:::step
+  S1["Price anomaly"]:::plan
+  S2["Sector mismatch"]:::plan
+  S3["Agreement origin"]:::plan
+  S4["Routing mismatch"]:::plan
+  CMP["<b>Composite risk score</b><br/>One score per transaction"]:::plan
+  FLG["<b>Flag</b><br/>Apply monthly thresholds"]:::plan
+  ANA["<b>Analyze multi-year record</b><br/>Network, spatial, trends, k-means"]:::plan
 
   subgraph BUCKET["Team S3 bucket"]
     QUA[("<b>Quarantine table</b><br/>quarantine/")]:::store
-    FCT[("<b>Fact + dimension tables</b><br/>Parquet, year/month partitions")]:::store
-    SCR[("<b>Scored transactions</b><br/>scores/")]:::store
-    WL[("<b>Watchlists</b><br/>Combined + per-signal")]:::store
+    QAS[("<b>QA summary</b><br/>qa_summary/")]:::store
+    FCT[("<b>Fact table</b><br/>fact_imports/")]:::store
+    ELG[("<b>Eligibility table</b><br/>signal_eligibility/")]:::store
+    INP[("<b>Signal input tables</b><br/>price, sector, agreement, routing")]:::store
+    SCR[("<b>Scored transactions</b><br/>scores/")]:::planstore
+    WL[("<b>Watchlists</b><br/>Combined + per-signal")]:::planstore
   end
 
   SRC --> ING --> CLN
   LKP --> CLN
-  CLN --> QUA
-  CLN --> MOD --> FCT
-  MOD --> S1 & S2 & S3 & S4
+  CLN --> QUA & QAS & FCT & ELG
+  FCT & ELG --> SIG --> INP
+  LKP --> SIG
+  INP --> S1 & S2 & S3 & S4
   S1 & S2 & S3 & S4 --> CMP
   CMP --> SCR
   CMP --> FLG --> WL
@@ -196,85 +216,87 @@ html{scroll-padding-top:24px}
 
   classDef source fill:#F1EFE8,stroke:#5F5E5A,color:#444441
   classDef step fill:#EEEDFE,stroke:#534AB7,color:#3C3489
-  classDef store fill:#E1F5EE,stroke:#0F6E56,color:#085041</script>
+  classDef store fill:#E1F5EE,stroke:#0F6E56,color:#085041
+  classDef plan fill:#FFFFFF,stroke:#534AB7,color:#3C3489,stroke-dasharray:5 4
+  classDef planstore fill:#FFFFFF,stroke:#0F6E56,color:#085041,stroke-dasharray:5 4</script>
 
 <script type="text/plain" id="src-schema">erDiagram
-  DIM_COUNTRY ||--o{ FACT_IMPORTS : "origin, provenance, purchase, flag"
-  DIM_TARIFF_LINE ||--o{ FACT_IMPORTS : "product"
-  DIM_CUSTOMS_OFFICE ||--o{ FACT_IMPORTS : "cleared at"
-  DIM_GEO ||--o{ FACT_IMPORTS : "importer location"
-  DIM_AGREEMENT ||--o{ FACT_IMPORTS : "claimed"
-  DIM_IMPORTER ||--o{ FACT_IMPORTS : "imports"
-  DIM_CODE ||--o{ FACT_IMPORTS : "mode, regime, unit"
-  DIM_AGREEMENT ||--o{ AGREEMENT_MEMBER : "has"
-  DIM_COUNTRY ||--o{ AGREEMENT_MEMBER : "belongs to"
+  FACT_IMPORTS ||--|| SIGNAL_ELIGIBILITY : "line_id"
+  FACT_IMPORTS ||--o| PRICE_INPUTS : "line_id"
+  FACT_IMPORTS ||--o| SECTOR_INPUTS : "line_id"
+  FACT_IMPORTS ||--o| AGREEMENT_INPUTS : "line_id"
+  FACT_IMPORTS ||--o| ROUTING_INPUTS : "line_id"
+  FACT_IMPORTS ||--o| SCORES_PLANNED : "line_id"
+  SCORES_PLANNED ||--o{ WATCHLISTS_PLANNED : "line_id"
   FACT_IMPORTS {
     bigint line_id PK
     int year
     int month
-    int quarter
-    string tariff_line FK
-    string origin_iso3 FK
-    string provenance_iso3 FK
-    string purchase_iso3 FK
-    string flag_iso3 FK
-    int customs_office FK
-    string agreement_code FK
-    string importer_tax_id FK
+    string tariff_line
+    string origin_country_iso3
+    string shipped_from_country_iso3
+    string purchase_country_iso3
+    string customs_office
+    string trade_agreement
+    string importer_tax_id
+    string importer_city_code
     double cif_usd
-    double fob_usd
-    double weight_kg_net
+    double net_weight_kg
     double unit_value_usd_kg
+    double tariff_rate_pct
     array dq_warnings
   }
-  DIM_COUNTRY {
-    string iso3 PK
-    int dian_code
-    string name_en
-    string region
-    boolean is_transship_hub
+  SIGNAL_ELIGIBILITY {
+    bigint line_id PK
+    boolean price_usable
+    boolean sector_firm_usable
+    boolean sector_city_usable
+    boolean agreement_usable
+    boolean routing_usable
+    array routing_notes
   }
-  DIM_TARIFF_LINE {
-    string tariff_line PK
-    date valid_from PK
-    date valid_to
-    string hs2
-    string hs6
-    string description
+  PRICE_INPUTS {
+    bigint line_id PK
+    string tariff_line
+    string origin
+    double unit_value_usd_kg
+    double net_weight_kg
+    boolean net_weight_estimated
   }
-  DIM_CUSTOMS_OFFICE {
-    int office_code PK
-    string name
+  SECTOR_INPUTS {
+    bigint line_id PK
+    string hs4
+    string importer_id
+    boolean firm_usable
+    string importer_city_code
+    boolean city_usable
+  }
+  AGREEMENT_INPUTS {
+    bigint line_id PK
+    string agreement
+    string origin
+    string shipped_from
+    string purchase
+    double tariff_rate_pct
+    double duties_cop
+  }
+  ROUTING_INPUTS {
+    bigint line_id PK
+    string origin
+    string shipped_from
+    string purchase
+    int n_route_countries
     string entry_type
-    string department_code
   }
-  DIM_GEO {
-    string divipola_code PK
-    string city
-    string department
-    double lat
-    double lon
+  SCORES_PLANNED {
+    bigint line_id PK
+    double signal_scores
+    double composite_score
   }
-  DIM_AGREEMENT {
-    string agreement_code PK
-    string name
-    date in_force_from
-  }
-  AGREEMENT_MEMBER {
-    string agreement_code PK
-    string iso3 PK
-    date valid_from
-  }
-  DIM_IMPORTER {
-    string importer_tax_id PK
-    string name
-    string sector_ciiu
-  }
-  DIM_CODE {
-    string code_type PK
-    string code PK
-    string label_es
-    string label_en
+  WATCHLISTS_PLANNED {
+    bigint line_id PK
+    string signal PK
+    string reasons
   }</script>
 
 <script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
@@ -284,29 +306,40 @@ html{scroll-padding-top:24px}
   const codes = s => s.split(', ').map(x => x.startsWith('~') ? esc(x.slice(1)) : '<code>' + esc(x) + '</code>').join(', ');
 
   const fact = [
-    ['Keys and time', 'line_id, year, month, quarter', 'FECH, ~row position'],
-    ['Product', 'tariff_line', 'NABAN'],
-    ['Countries (to dim_country)', 'origin_iso3, provenance_iso3, purchase_iso3, exporter_iso3, flag_iso3', 'PAISGEN, PAISPRO, PAISCOM, COPAEX, BANDERA'],
-    ['Where and how it entered', 'customs_office, entry_place_code, transport_mode, destination_department', 'ADUA, CODLUIN, VIATRANS, DEPTODES'],
-    ['Importer', 'importer_tax_id, importer_city, importer_department, importer_class, econ_activity_code', 'NIT, CUIDAIMP, DEPIM, CLASE, ACTECON'],
-    ['Legal', 'customs_regime, agreement_code, import_type', 'REGIMEN, ACUERDO, TIPOIM'],
-    ['Values (USD)', 'fob_usd, freight_usd, insurance_usd, other_expenses_usd, cif_usd, customs_value, adjustment_value', 'VAFODO, FLETE, SEGUROS, OTROSG, VACID, VADUA, VRAJUS'],
-    ['Taxes', 'tariff_rate, tariff_duty, vat_base, vat, other_duties, total_vat_other', 'PORARA, DEREL, BASEIVA, IMP1, OTDER, TOTALIVAYO'],
-    ['Physical', 'quantity, unit_code, weight_kg_net, weight_kg_gross', 'CANU, CODA, PNK, PBK'],
-    ['Derived', 'unit_value_usd_kg, net_gross_ratio, freight_value_ratio, agreement_claimed, n_distinct_route_countries', '~Computed in the Model step'],
-    ['Data quality', 'dq_warnings', '~Soft issues, e.g. dup_line'],
+    ['Keys and time', 'line_id, year, month, quarter, process_yymm, source_file', '~Computed; process_yymm from FECH'],
+    ['Product', 'tariff_line, hs2, hs4, hs6', 'NABAN, ~first digits'],
+    ['Countries, original codes', 'origin_country, shipped_from_country, purchase_country, exporter_country, vessel_flag', 'PAISGEN, PAISPRO, PAISCOM, COPAEX, BANDERA'],
+    ['Countries, ISO3', 'origin_country_iso3, shipped_from_country_iso3, purchase_country_iso3, exporter_country_iso3, vessel_flag_iso3', '~Decoded with the lookups'],
+    ['Where and how it entered', 'customs_office, customs_admin_code, entry_place, entry_place_code, entry_place_name, transport_mode, dest_department', 'ADUA, CODADAD, LUIN, CODLUIN, ~lookup, VIATRANS, DEPTODES'],
+    ['Importer', 'importer_tax_id, tax_id_check_digit, importer_name, importer_city_code, importer_department, importer_class, economic_activity', 'NIT, DIGV, RZIMPO, CUIDAIMP, DEPIM, CLASE, ACTECON'],
+    ['Exporter', 'exporter_city', 'CUIDAEXP'],
+    ['Legal', 'customs_regime, trade_agreement, import_type', 'REGIMEN, ACUERDO, TIPOIM'],
+    ['Values', 'fob_usd, freight_usd, insurance_usd, other_expenses_usd, cif_usd, cif_cop, customs_value_usd, value_adjustment_usd', 'VAFODO, FLETE, SEGUROS, OTROSG, VACID, VACIP, VADUA, VRAJUS'],
+    ['Taxes', 'tariff_rate_pct, tariff_duties_cop, vat_base_cop, vat_cop, other_duties, other_charges_pct, other_charges_base, total_vat_and_other_cop', 'PORARA, DEREL, BASEIVA, IMP1, OTDER, OTROSP, OTROSBASE, TOTALIVAYO'],
+    ['Physical', 'quantity, unit_code, net_weight_kg, gross_weight_kg', 'CANU, CODA, PNK, PBK'],
+    ['Derived', 'unit_value_usd_kg, net_gross_ratio, freight_share, n_route_countries, agreement_claimed', '~Computed in the shared cleaning'],
+    ['Data quality', 'dq_warnings', '~List of warnings such as dup_line'],
   ];
-  const dims = [
-    ['dim_country', 'iso3', 'dian_code for pre-2025 rows, region, and is_transship_hub for the routing signal. Used by every country column.'],
-    ['dim_tariff_line', 'tariff_line + valid_from', 'Handles HS revisions; hs2, hs4 and hs6 roll products up into sectors.'],
-    ['dim_customs_office', 'office_code', 'entry_type (seaport, land border, airport, inland) for the land-vs-seaport comparison.'],
-    ['dim_geo', 'DIVIPOLA code', "City and department with coordinates, for Moran's I and LISA."],
-    ['dim_agreement + agreement_member', 'agreement_code; agreement_code + iso3', 'Which countries belong to which agreement, and from when. Core of the trade-agreement origin signal.'],
-    ['dim_importer', 'importer_tax_id', 'Name and a sector from an outside business registry, since economic_activity is 0 in 93–100% of rows. Through 2022 only.'],
-    ['dim_code', 'code_type + code', 'One lookup for transport mode, regime, unit, import type and importer class.'],
+  const signals = [
+    ['price_inputs', '38,866,911', 'Price per kg, weights, freight share, product and origin, plus flags for doubtful weights and quantities. No rows under 1 kg.'],
+    ['sector_inputs', '45,269,057', 'Product, cleaned importer ID and importer city, with firm_usable and city_usable. Serves both versions of the signal.'],
+    ['agreement_inputs', '6,572,215', 'Rows that claim an agreement: the agreement, origin, shipped-from, purchase and exporter countries, rate and duties.'],
+    ['routing_inputs', '45,339,647', 'Origin, shipped-from, purchase and exporter countries, entry type, customs office and vessel flag.'],
+  ];
+  const lookups = [
+    ['iso_countries.csv, dian_to_iso_countries.csv, dian_country_additions.csv', 'country code', 'Turn DIAN and ISO numeric codes into ISO3.'],
+    ['free_zone_codes.csv', 'country code', 'Codes in the country columns that mean a Colombian free zone.'],
+    ['agreement_members.csv', 'agreement', "Each agreement's codes and member countries, without dates."],
+    ['acuerdo_codes_dian_2008.csv', 'agreement code', "DIAN's 2008 list of agreement codes."],
+    ['tariff_lines_2022_2025.csv', 'tariff line', 'Codes in use, for the August 2024 repair.'],
+    ['hs2_chapters.csv', 'hs2', 'Chapter names.'],
+    ['departments.csv, city_codes.csv', 'DANE code', 'Valid departments and importer cities.'],
+    ['customs_offices.csv, entry_places.csv', 'code', 'Customs office and place-of-entry names.'],
+    ['transport_modes.csv, regime_prefixes.csv', 'code', 'Transport mode names and what the start of a regime code means.'],
   ];
   document.getElementById('fact-rows').innerHTML = fact.map(r => `<tr><td>${esc(r[0])}</td><td>${codes(r[1])}</td><td>${codes(r[2])}</td></tr>`).join('');
-  document.getElementById('dim-rows').innerHTML = dims.map(r => `<tr><td><code>${esc(r[0])}</code></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('');
+  document.getElementById('signal-rows').innerHTML = signals.map(r => `<tr><td>${codes(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('');
+  document.getElementById('lookup-rows').innerHTML = lookups.map(r => `<tr><td>${codes(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('');
 
   for (const b of document.querySelectorAll('button[data-copy]')) {
     b.addEventListener('click', async () => {
