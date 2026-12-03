@@ -23,6 +23,7 @@ All tables are Parquet in `s3a://colombia-import-fraud-data/`, in `year=…/mont
 | Table | Rows | Use it for |
 |---|---|---|
 | [`scores/routing/routing_scores`](#routing_scores) | 41,591,049 | Routing mismatch score (0–1) and reason for every foreign-route line, 2013–2025 |
+| [`scores/agreement/agreement_scores`](#agreement_scores) | 6,162,838 | Trade agreement origin score (0–1) and reason for every foreign-origin claim, 2013–2025 |
 
 **How to read this**
 
@@ -332,6 +333,50 @@ For a combined score, only `line_id`, `score` and `reason` are needed. The other
 | `year`, `month` | int | 0 | From the folders |
 
 The same folder also holds `routing_surprise` (the same rows before the boosts and score; the models' raw output) and `models/year=…/` (the two fitted models and their input pipelines for each scored year, so a month can be re-scored or replayed).
+
+## agreement_scores
+
+**Trade agreement origin score.** One row per scored claim: every `agreement_inputs` row with `origin_group = 'foreign'`, January 2013 to December 2025. Made by `code/scoring/agreement-scoring.ipynb`; how the score works is in [`code/scoring/agreement-methodology.md`](../scoring/agreement-methodology.md).
+
+Path: `s3a://colombia-import-fraud-data/scores/agreement/agreement_scores/year=…/month=…`. 6,162,838 rows, 31 columns. Missing % measured on 2026-12-03.
+
+**Not in this table:** 2012 (history only), lines with no claim, and claims whose origin is Colombia or a Colombian free zone (`origin_group = 'colombia_or_free_zone'`). For those, the signal doesn't apply: a combined score should treat them as "no agreement score", not as 0.
+
+For a combined score, only `line_id`, `score` and `reason` are needed. **Overlap with routing:** `check2_shipped_outside` and the routing score can fire on the same route, so a combined score should count that fact once.
+
+| Column | Type | Missing % | Meaning |
+|---|---|---|---|
+| `line_id` | bigint | 0 | Join key to `fact_imports` and every other table |
+| `agreement` | string | 0 | Name of the claimed agreement |
+| `agreement_code` | string | 0 | Claimed code (DIAN `ACUERDO`) |
+| `origin` | string | 0 | Origin, ISO3 |
+| `shipped_from` | string | <0.01 (52 rows) | Shipped-from country, ISO3 |
+| `purchase` | string | <0.01 | Purchase (seller's) country, ISO3 |
+| `hs2`, `hs4`, `hs6` | string | 0 | Product chapter, heading, subheading |
+| `customs_office` | string | 0 | Customs office, 2 digits (`code/lookups/customs_offices.csv`) |
+| `cif_usd` | double | 0 | CIF value, USD |
+| `origin_status` | string | 0 | Origin against the claimed agreement **in that month** (`code/lookups/agreement_member_dates.csv`): `member`, `transition` (known changeover: UK under the EU code Jan 2021–Jun 2022, Venezuela under the Andean code 2012–13), `grace` (within 3 months of joining or leaving), `outside` |
+| `shipped_from_status` | string | 0 | Same for the shipped-from country, plus `colombia` (Colombia or a free zone) and `unknown` (missing) |
+| `invoiced_outside` | boolean | 0 | The purchase country is outside the agreement. Usually allowed (third-country invoicing); **not scored**, for analysis |
+| `check1_membership` | double | 0 | Check 1: 0 member, 0.2 transition, 0.3 grace, 1 outside |
+| `check2_shipped_outside` | double | 0 | Check 2: origin is a member but shipped from outside the agreement. 1 on a rare path, 0.5 on a common one (`path_share_12m` ≥ 5% with 20+ claims), else 0 |
+| `check3_unlikely_origin` | double | 0 | Check 3 from `origin_surprise`: 0 at 1 point or less, rising in a straight line to 0.5 at 2 and 1 at 3 or more |
+| `origin_surprise` | double | 0 | How much less likely the declared origin is for this shipment than for an average one: ln(origin's share in training ÷ P(origin \| shipment)), floored at 0. P is from the year's origin model (logistic regression on product, customs office, transport mode, vessel flag, chapter × office, value, weight; trained on the 3 years before; the 40 biggest origins by name, the rest as one "other" class). 0 = at least as likely as usual; each point ≈ 2.7 times less likely |
+| `n_origin_hs6_36m` | bigint | 0 | Import lines (all, claimed or not) of this HS6 from this origin in the 36 months before (fewer in 2013–14: the data start in 2012). Context for the reason text; not part of the score |
+| `n_origin_hs4_36m` | bigint | 0 | Same for the HS4 heading |
+| `path_share_12m` | double | 0.06 | Share of this origin's claims under this agreement in the 12 months before that used this shipped-from country. Empty if there were none |
+| `suspicion` | double | 0 | 1 − (1 − check 1)(1 − check 2)(1 − check 3) |
+| `rate_paid` | double | 0 | Tariff rate paid on the line, % |
+| `usual_rate` | double | 0 | Median rate paid on the same product in the 12 months before by foreign lines with no claim, % |
+| `usual_rate_level` | string | 0 | Product level of `usual_rate`: `hs6`, `hs4`, `hs2` (20+ lines), or `…_few` (fewer lines, the only one available) |
+| `points_saved` | double | 0 | max(0, `usual_rate` − `rate_paid`) |
+| `duty_weight` | double | 0 | `points_saved` ÷ 10, capped at 1 (0.5 if no usual rate) |
+| `duty_saved_usd` | double | 0 | `points_saved` × `cif_usd` ÷ 100: estimated duty saved by the claim. Use it to rank flagged claims by money at stake |
+| `score` | double | 0 | **The agreement score, 0–1** = `suspicion` × `duty_weight`. 0 = checked, looks normal (or saves nothing); 0.5 or more = worth a look (2.0% of claims) |
+| `reason` | string | 94.97 (score is 0) | Why the claim scored: which checks fired, and the duty saved. Empty when `score` is 0 |
+| `year`, `month` | int | 0 | From the folders |
+
+The same folder also holds `models/year=…/origin/` (each year's fitted origin model, input pipeline and class shares in `class_share`, so a month can be re-scored) and `history/` (`origin_hs6`, `rates_hs6`, `claim_paths`): the monthly counts the windows are built from, by `year=…`.
 
 ## Warnings in `dq_warnings`
 
