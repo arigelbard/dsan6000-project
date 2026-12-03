@@ -18,6 +18,12 @@ All tables are Parquet in `s3a://colombia-import-fraud-data/`, in `year=…/mont
 | [`price_inputs`](#price_inputs) | 38,866,911 | Price anomaly |
 | [`sector_inputs`](#sector_inputs) | 45,269,057 | Sector–product mismatch |
 
+**Score tables** (one per signal, written by `code/scoring/`), in `s3a://colombia-import-fraud-data/scores/<signal>/`:
+
+| Table | Rows | Use it for |
+|---|---|---|
+| [`scores/routing/routing_scores`](#routing_scores) | 41,591,049 | Routing mismatch score (0–1) and reason for every foreign-route line, 2013–2025 |
+
 **How to read this**
 
 - **Types:** `string`, `double` (decimal number), `int`/`bigint` (whole number), `boolean` (true/false), `array<string>` (a list).
@@ -287,6 +293,45 @@ One row per month: counts and checks from the cleaning run.
 | `tariff_line_ambiguous` | boolean | 0 | See warnings below |
 | `year` | int | 0 | Year (folder) |
 | `month` | int | 0 | Month (folder) |
+
+## routing_scores
+
+**Routing mismatch score.** One row per scored line: every `routing_inputs` row with `route_group = 'foreign'`, January 2013 to December 2025. Made by `code/scoring/routing-scoring.ipynb`; how the score works is in [`code/scoring/routing-methodology.md`](../scoring/routing-methodology.md).
+
+Path: `s3a://colombia-import-fraud-data/scores/routing/routing_scores/year=…/month=…`. 41,591,049 rows, 25 columns. Missing % measured on 2026-12-03.
+
+**Not in this table:** 2012 (it trains the 2013 models), and lines made in or shipped from Colombia or a Colombian free zone (`route_group = 'free_zone_or_colombia'`). For those, routing doesn't apply: a combined score should treat them as "no routing score", not as 0.
+
+For a combined score, only `line_id`, `score` and `reason` are needed. The other columns are for the dashboard map and analysis.
+
+| Column | Type | Missing % | Meaning |
+|---|---|---|---|
+| `line_id` | bigint | 0 | Join key to `fact_imports` and every other table |
+| `origin` | string | 0 | Origin, ISO3 |
+| `shipped_from` | string | 0 | Shipped-from country, ISO3 |
+| `purchase` | string | 0 | Purchase (seller's) country, ISO3 |
+| `route_shape` | string | 0 | `direct` (all three the same), `distributor` (made elsewhere, bought and shipped from one country), `invoiced_elsewhere` (shipped from the origin, invoiced by a third country), `transit` (bought from the origin, shipped via another country), `triangle` (all three differ) |
+| `n_route_countries` | int | 0 | Different countries among origin, shipped-from and purchase (1–3) |
+| `hs2` | string | 0 | Product chapter |
+| `hs4` | string | 0 | Product heading |
+| `entry_type` | string | 0 | See `routing_inputs` |
+| `customs_office` | string | 0 | Customs office, 2 digits (`code/lookups/customs_offices.csv`) |
+| `dest_department` | string | 0.45 | Department the goods go to, 2 digits (`code/lookups/departments.csv`) |
+| `cif_usd` | double | 0 | CIF value, USD |
+| `sf_surprise` | double | 0 | How unexpected the shipped-from country is, given the rest of the line: −ln P from the year's shipped-from model. 0 = fully expected; each point ≈ 2.7 times less likely. Floor at P = 10⁻⁹ (20.7 points) |
+| `pur_surprise` | double | 0 | Same for the purchase country, given the rest of the line **and** the shipped-from country |
+| `route_surprise` | double | 0 | `sf_surprise + pur_surprise` = −ln P(whole route) |
+| `b_invoice_risk` | boolean | 0 | Purchase country is on `code/lookups/invoicing_risk_jurisdictions.csv` (list in force that month) and differs from both origin and shipped-from |
+| `b_contraband_product` | boolean | 0 | Chapter 22, 24 or 50–64, or heading 8471, 8517, 8518 or 8528 |
+| `b_border` | boolean | 0 | Cleared at a border office: Arauca, Ipiales, Leticia, Maicao, Puerto Carreño, Inírida, Puerto Asís or Cúcuta |
+| `b_origin_disguise` | boolean | 0 | Origin isn't China but shipped-from or purchase is, for chapters 50–64 or 72–73 |
+| `boost_points` | double | 0 | Points added for the boosts that apply: invoice risk 3, origin disguise 2, contraband product 1, border 1 |
+| `adjusted_surprise` | double | 0 | `route_surprise + boost_points` |
+| `score` | double | 0 | **The routing score, 0–1.** 0 at 4 adjusted points or less, rising in a straight line to 0.5 at 10 and 1 at 16 or more. Same scale every month. 0 = checked, looks normal; 0.5 or more = worth a look (about 1.5% of lines) |
+| `reason` | string | 86.52 (score is 0) | Why the line scored: route shape and countries, which side is unusual (a part counts from 4 points), and the boosts. Empty when `score` is 0 |
+| `year`, `month` | int | 0 | From the folders |
+
+The same folder also holds `routing_surprise` (the same rows before the boosts and score; the models' raw output) and `models/year=…/` (the two fitted models and their input pipelines for each scored year, so a month can be re-scored or replayed).
 
 ## Warnings in `dq_warnings`
 

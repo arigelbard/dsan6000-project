@@ -33,3 +33,17 @@ All five were built from the import data itself on 2026-11-29, so treat them as 
 | `city_codes.csv` | Importer city codes | Codes with at least 20 rows in 2013–2020 whose first two digits match the importer's department |
 | `entry_places.csv` | One name per place-of-entry code | Most common name per code, uppercase and without accents, for codes with at least 20 rows |
 | `tariff_lines_2022_2025.csv` | 10-digit tariff lines in use | All lines in 2022–2025 except August 2024, whose codes are partly corrupted. Used to repair that month |
+
+## Lookups added for scoring (`code/scoring/`)
+
+| File | What it is | Source |
+|---|---|---|
+| `invoicing_risk_jurisdictions.csv` | Jurisdictions where a third-party invoice raises the routing score (boost 1: the purchase country is on the list and differs from both the origin and the shipped-from country). One row per jurisdiction per list, with the months the list was in force and whether we use the row (`used`) | Colombia's official list of *jurisdicciones no cooperantes, de baja o nula imposición*, two versions (see below), plus the top 3 of the Tax Justice Network's Corporate Tax Haven Index |
+
+### Notes on `invoicing_risk_jurisdictions.csv`
+- **`colombia_2014` (37 rows):** Decreto 1966 de 2014, art. 1 (41 jurisdictions, 7 Oct 2014; https://www.alcaldiabogota.gov.co/sisjur/normas/Norma1.jsp?i=59638), minus the 4 removed by Decreto 2095 de 2014 (Barbados, the UAE, Monaco, Panama; 21 Oct 2014; https://www.alcaldiabogota.gov.co/sisjur/normas/Norma1.jsp?i=59819). Later compiled as art. 1.2.2.5.1 of Decreto 1625 de 2016. In force until Dec 2024.
+- **`colombia_2024` (25 rows):** Decreto 1496 de 2024, which replaced art. 1.2.2.5.1 from 1 Jan 2025 (art. 2). Read from the decree's text: https://analdex.org/wp-content/uploads/2024/12/Decreto-1496-de-2024-no-cooperantes-2.pdf. It drops 12 of the 37, including Hong Kong and Santa Lucía; it adds none.
+- **No list existed before Oct 2014.** Scoring applies the 2014 list to 2012–Sep 2014 as well, as an approximation.
+- **Not used:** Hong Kong (a large physical trading hub, where invoicing Chinese goods is routine; left out like Panama, by team decision 2026-12-03), and Isla Queshm (Iran) and Labuán (Malaysia), which have no ISO code of their own.
+- **`cthi_top3`:** the BVI, the Cayman Islands and Bermuda, the top 3 of the Corporate Tax Haven Index (https://taxjustice.net/press/tax-haven-ranking-shows-countries-setting-global-tax-rules-do-most-to-help-firms-bend-them/). They're the classic shell-company locations and are on neither Colombian list. Used for all years.
+- Data check (2012–2025, foreign routes): about 25k third-party invoiced lines (USD 2.3 bn) come from jurisdictions on the Colombian lists other than Hong Kong, and 30k (USD 2.8 bn) from the CTHI top 3. Hong Kong alone has 588k.
