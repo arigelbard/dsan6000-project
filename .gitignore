@@ -11,3 +11,6 @@ CLAUDE.local.md
 
 # MacOS files
 .DS_Store
+
+# Python caches
+__pycache__/

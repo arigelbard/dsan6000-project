@@ -1,0 +1,6 @@
+# For Streamlit Community Cloud, which installs from the app's folder (the project itself uses uv / pyproject.toml).
+# Same versions as uv.lock, without PySpark: the dashboard only reads the finished files.
+streamlit==1.68.0
+duckdb==2.0.1
+plotly==7.2.0
+pandas==3.1.1
