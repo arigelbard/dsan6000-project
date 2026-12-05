@@ -1,0 +1,26 @@
+# Dashboard theme (code/dashboard): modern briefing. Streamlit reads this from the folder it is started in (the repo root).
+[theme]
+base = "light"
+primaryColor = "#b42318"
+backgroundColor = "#f5f5f2"
+secondaryBackgroundColor = "#ecebe6"
+textColor = "#16181d"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFont = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+baseRadius = "0.75rem"
+borderColor = "#e4e2dc"
+showWidgetBorder = true
+baseFontSize = 15
+
+[theme.sidebar]
+backgroundColor = "#16181d"
+secondaryBackgroundColor = "#23262d"
+textColor = "#eef0f3"
+borderColor = "#33363e"
+primaryColor = "#f4a39a"
+
+[server]
+headless = true
+
+[browser]
+gatherUsageStats = false
