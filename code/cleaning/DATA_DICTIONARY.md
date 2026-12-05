@@ -24,6 +24,7 @@ All tables are Parquet in `s3a://colombia-import-fraud-data/`, in `year=…/mont
 |---|---|---|
 | [`scores/routing/routing_scores`](#routing_scores) | 41,591,049 | Routing mismatch score (0–1) and reason for every foreign-route line, 2013–2025 |
 | [`scores/agreement/agreement_scores`](#agreement_scores) | 6,162,838 | Trade agreement origin score (0–1) and reason for every foreign-origin claim, 2013–2025 |
+| [`scores/price/price_scores`](#price_scores) | 36,297,576 | Price anomaly score (0–1) and reason for every `price_inputs` line, 2013–2025 |
 
 **How to read this**
 
@@ -377,6 +378,48 @@ For a combined score, only `line_id`, `score` and `reason` are needed. **Overlap
 | `year`, `month` | int | 0 | From the folders |
 
 The same folder also holds `models/year=…/origin/` (each year's fitted origin model, input pipeline and class shares in `class_share`, so a month can be re-scored) and `history/` (`origin_hs6`, `rates_hs6`, `claim_paths`): the monthly counts the windows are built from, by `year=…`.
+
+## price_scores
+
+**Price anomaly score.** One row per `price_inputs` line, January 2013 to December 2025, scored or not. Made by `code/scoring/price-scoring.ipynb`, which also explains the method (from `code/eda/price-anomaly-eda.ipynb`). Each line's log price per kg is compared with what the same product from the same origin group cost the year before, adjusted for shipment size and for how the product's market moved this year.
+
+Path: `s3a://colombia-import-fraud-data/scores/price/price_scores/year=…/month=…`. 36,297,576 rows, 30 columns. Missing % worked out from the full run's yearly summary (`outputs/price_scores_by_year.csv`), 2026-12-05.
+
+**Not in this table:** 2012, which serves only as the 2013 baseline. **Unscored lines are in the table** with `scorable` false, an `unscored_reason` and no score (3.8% of lines). A combined score should treat them as "no price score", not as 0. Both origin groups are scored, each against its own baselines.
+
+For a combined score, only `line_id`, `score` and `reason` are needed. To rank the price watchlist, use `value_gap_usd` and `direction`, leaving out `extreme_ratio` lines. To leave government purchases off the watchlist, use `official_importer`.
+
+| Column | Type | Missing % | Meaning |
+|---|---|---|---|
+| `line_id` | bigint | 0 | Join key to `fact_imports` and every other table |
+| `origin_group` | string | 0 | `colombia_or_free_zone` or `foreign`; baselines are kept apart |
+| `origin` | string | <0.01 | Origin, ISO3 |
+| `tariff_line` | string | 0 | 10-digit product code |
+| `hs4` | string | 0 | Product heading |
+| `cif_usd` | double | 0 | CIF value, USD |
+| `net_weight_kg` | double | 0 | Net weight, kg |
+| `unit_value_usd_kg` | double | 0 | Declared CIF USD per net kg |
+| `net_weight_estimated` | boolean | 0 | Net weight is exactly 90% of gross (see `price_inputs`) |
+| `scorable` | boolean | 0 | The line got a score |
+| `unscored_reason` | string | 96.23 (scored) | Why not: `electricity` (HS4 2716), `placeholder_weight` (1 kg, over USD 10,000), `duplicate`, `fx_outlier`, `fuel` (crude, fuel oils and gas: 2709, 271012, 2710191, 2710192, 2711; lubricants are scored), `no_baseline` (no product level had 500+ lines last year) |
+| `level` | string | 3.77 (unscored) | Product level of the baseline: `tariff_line`, `hs6` or `hs4`, the most specific with 500+ lines last year in the same origin group |
+| `baseline_code` | string | 3.77 | The code at that level |
+| `baseline_lines` | bigint | 3.77 | Lines in that baseline last year |
+| `size_slope` | double | 3.77 | The group's size slope: change in log10 price per log10 kg (−1 to 0) |
+| `spread` | double | 3.77 | Robust spread of last year's log10 prices around the size-adjusted median (1.4826 × MAD) |
+| `spread_at_floor` | boolean | 3.77 | `spread` was at or below the 0.05 floor (very uniform prices) |
+| `market_shift` | double | 3.77 | How much this year's prices for the group moved from last year's, as a ratio (1.6 = 60% higher), shrunk for small groups and kept within 0.4–2.5. Already part of `expected_usd_kg` |
+| `expected_usd_kg` | double | 3.77 | Expected USD per kg for this product, origin group and shipment size |
+| `z` | double | 3.77 | (log10 declared − log10 expected) ÷ max(`spread`, 0.05) |
+| `score` | double | 3.77 | **The price score, 0–1.** 0 at \|z\| ≤ 2, rising in a straight line to 0.5 at 4 and 1 at 6 or more; halved for `hs4`-level lines. 0 = checked, looks normal; 0.5 or more = worth a look (0.74% of scored lines) |
+| `direction` | string | 3.77 | `cheap` (possible under-invoicing) or `expensive` (possible over-invoicing, or a data error) |
+| `price_ratio` | double | 3.77 | Declared ÷ expected price per kg |
+| `expected_cif_usd` | double | 3.77 | `expected_usd_kg` × `net_weight_kg` |
+| `value_gap_usd` | double | 3.77 | `cif_usd` − `expected_cif_usd`; negative = declared below expected. Value at stake if the baseline is right, not an estimate of fraud |
+| `extreme_ratio` | boolean | 3.77 | Price 100× or more above or below expected (12.6% of lines scoring 0.5 or more). Usually a data error, software or licences on a physical item, or a product unlike the rest of its code; leave out of dollar totals |
+| `official_importer` | boolean | 0 | `fact_imports.importer_class` is `O` or `3` (official; meaning inferred). Misses some government buyers (Policía Nacional, Fiscalía General). Doesn't change the score |
+| `reason` | string | 92.09 (score is 0 or unscored) | Why the line scored: declared vs expected price, baseline used, fold difference, z, value gap, and notes (extreme ratio, HS4 halving, market move, official importer, uniform prices, estimated weight). Empty when `score` is 0 |
+| `year`, `month` | int | 0 | From the folders |
 
 ## Warnings in `dq_warnings`
 
