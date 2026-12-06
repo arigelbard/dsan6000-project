@@ -14,42 +14,51 @@ src, flag, k = b["src"], b["flag"], b["k"]
 x = data.run(f"""SELECT count(DISTINCT city_product_location) AS places, count_if(city_product_rows_12m = 0) AS never
                  FROM ({flag})""").iloc[0]
 
-ui.masthead("City–product watchlist", ctx["period"])
+ui.masthead(ctx["period"])
 ui.headline("Products unusual for the importer's city",
-            f"{int(x['never']):,} shipments went to cities that had not imported that product in a year",
-            "For each line, the signal compares how often the importer's city brought in this product over the "
-            "previous twelve months with the rest of Colombia. A company suddenly importing goods its city never "
-            "takes fits the front-company pattern. On its own this is supporting evidence: a new legitimate business "
-            "looks the same. It matters most next to a price or route warning.", signal=S)
+            f"{int(x['never']):,} imports went to cities that had not imported that product in a year",
+            "A company suddenly importing goods its city never takes fits the front-company pattern. This page ranks "
+            "imports by the city–product score alone.", signal=S)
 ui.figures([
-    ("Lines checked", ui.num(b["checked"]), "lines with a known city or department"),
-    ("Flagged", ui.num(k["n"]), f"{pagekit.one_in(k['n'], b['checked'])} lines checked"),
+    ("Imports checked", ui.num(b["checked"]), "imports with a known city or department"),
+    ("Flagged", ui.num(k["n"]), f"{pagekit.one_in(k['n'], b['checked'])} imports checked"),
     ("Never imported there before", ui.num(x["never"]), "in the previous twelve months"),
     ("Places involved", ui.num(x["places"]), "cities or departments"),
 ])
 ui.risk_mix(k["high"], k["med"], k["low"])
+ui.method(S, [
+    "<b>Count what the city imported.</b> How many times the importer's city brought in this product (4-digit "
+    "heading) in the previous 12 months.",
+    "<b>Compare with the rest of Colombia.</b> How many it would have had if it imported like the rest of the country.",
+    "<b>Score the gap.</b> The score is the share of those expected imports that are missing: 0 means the product is as "
+    "common there as nationally, 0.5 means half are missing (flagged), 0.9 means 90% are missing.",
+    "<b>Go easy on small places.</b> In small cities, or for products that are rare everywhere, the score is pulled "
+    "toward 0, because a gap there is weak evidence.",
+], "On its own this is supporting evidence: a new, legitimate business looks the same.")
 
 ui.rule()
 st.markdown("## What turns up where it shouldn't")
-t = data.run(f"""SELECT hs2, hs4, count(*) AS n, sum(cif_usd) AS cif FROM ({flag}) GROUP BY ALL""")
+NEVER, RARE = ui.COLOR[S], "#6e5a48"
+t = data.run(f"""SELECT hs2, count_if(city_product_rows_12m = 0) AS never, count_if(city_product_rows_12m > 0) AS rare,
+                        count(*) AS n, count(DISTINCT city_product_location) AS places
+                 FROM ({flag}) GROUP BY ALL ORDER BY n DESC LIMIT 12""")
 if len(t):
-    t["chapter"] = t["hs2"] + " " + t["hs2"].map(ui.chapter).str.slice(0, 34)
-    top_ch = t.groupby("chapter")["n"].sum().nlargest(14).index
-    t = t[t["chapter"].isin(top_ch)]
-    t = t.sort_values("n", ascending=False).groupby("chapter").head(6)
-    ids = ["root"] + list(top_ch) + [f"{c}/{h}" for c, h in zip(t["chapter"], t["hs4"])]
-    labels = ["All flagged lines"] + list(top_ch) + [f"Heading {h}" for h in t["hs4"]]
-    parents = [""] + ["root"] * len(top_ch) + list(t["chapter"])
-    values = [0] + [0] * len(top_ch) + list(t["n"])
-    fig = go.Figure(go.Treemap(ids=ids, labels=labels, parents=parents, values=values, branchvalues="remainder",
-                               marker=dict(colors=[ui.CARD] + ["#f0e4d7"] * len(top_ch) + ["#a16b3f"] * len(t),
-                                           line=dict(color=ui.CARD, width=2)),
-                               textfont=dict(family=ui.SANS, size=14), root_color=ui.CARD,
-                               hovertemplate="%{label}<br>%{value:,} flagged lines<extra></extra>", pathbar=dict(visible=False)))
-    fig.update_layout(margin=dict(l=0, r=0, t=10, b=0))
-    ui.chart(fig, height=480)
-    st.caption("Box size is the number of flagged lines. The largest product chapters, split into their headings. "
-               "Click a chapter to zoom in.")
+    t["name"] = t["hs2"] + " " + t["hs2"].map(ui.chapter).str.slice(0, 38)
+    t = t.iloc[::-1]
+    hover = "%{y}<br>%{customdata[0]:,} flagged imports in %{customdata[1]:,} places<extra></extra>"
+    cd = t[["n", "places"]].to_numpy()
+    fig = go.Figure([
+        go.Bar(y=t["name"], x=t["never"], orientation="h", name="City never imported it in the past year",
+               marker_color=NEVER, customdata=cd, hovertemplate=hover),
+        go.Bar(y=t["name"], x=t["rare"], orientation="h", name="City imported it, but far less than expected",
+               marker_color=RARE, customdata=cd, hovertemplate=hover, text=t["n"].map(lambda v: f"{v:,}"),
+               textposition="outside", textfont=dict(color=ui.INK, size=13), cliponaxis=False)])
+    fig.update_layout(title="Product chapters most often flagged as unusual for the importer's city", barmode="stack",
+                      xaxis=dict(visible=False), yaxis=dict(gridcolor=ui.CARD, ticksuffix="   ", linecolor=ui.CARD),
+                      legend=dict(y=1.0, yanchor="bottom"), margin=dict(l=14, r=70, t=90, b=14))
+    ui.chart(fig, height=500)
+    st.caption("Each bar is one product chapter. The number at the end is its total flagged imports. The darker part "
+               "is imports whose product the city had not imported at all in the previous twelve months.")
 
 left, right = st.columns(2, gap="large")
 with left:
@@ -75,14 +84,14 @@ if never:
 order = "cif_usd DESC" if sort == "Value" else "score DESC, city_product_expected_12m DESC"
 wl = data.run(f"{data.signal_sql(src, S, ctx['cutoff'], where)} ORDER BY {order} LIMIT 500")
 if wl.empty:
-    st.info("No flagged lines match these filters.")
+    st.info("No flagged imports match these filters.")
     st.stop()
 wl["why"] = data.signal_reason(data.reasons_for(wl), S)
 show = pd.DataFrame({"Score": wl["score"], **pagekit.base_columns(wl),
                      "Place": wl.apply(lambda r: f"City {r['city_product_location']}" if r["city_product_level"] == "city"
                                        else ui.department(r["city_product_location"]), axis=1),
                      "Department": wl["importer_department"].map(ui.department),
-                     "Lines there in the last year": wl["city_product_rows_12m"],
+                     "Imports there in the last year": wl["city_product_rows_12m"],
                      "Expected at the national rate": wl["city_product_expected_12m"],
                      "Value": wl["cif_usd"], "Why": wl["why"]})
 pagekit.caption(len(wl))

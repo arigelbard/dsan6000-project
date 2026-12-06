@@ -54,7 +54,7 @@ def table(show, height=460, extra_config=None):
     return rows[0] if rows else None
 
 
-def caption(n, what="lines"):
+def caption(n, what="imports"):
     st.caption(f"Top {n:,} {what}, highest risk first. Red is high risk, amber medium, green low. "
                "Click a row to open its case file.")
 
@@ -102,7 +102,8 @@ def _fmt(col, v):
 
 
 def detail(r, ctx, focus=None):
-    """The case file for one line: headline, each signal's reason, its four scores, and the full declaration."""
+    """The case file for one import. On a signal page (focus = that signal) it shows only that signal's score and
+    reason; on the combined page it shows all four."""
     score = r["combined_score"] if focus is None else r["score"]
     lvl = ui.risk(score)
     badge = f' <span class="br-badge" style="background:{ui.RISK_COLOR[lvl]}">{score:.2f}</span>' if lvl else ""
@@ -114,23 +115,30 @@ def detail(r, ctx, focus=None):
                 f'Made in {ui.country(r["origin"])}, shipped from {ui.country(r["shipped_from"])}, bought from '
                 f'{ui.country(r["purchase"])}. Declared value {ui.usd(r["cif_usd"])}, cleared at {ui.office(r["customs_office"])}.</div>',
                 unsafe_allow_html=True)
-    left, right = st.columns([3, 2], gap="large")
     reasons = data.reasons_for(pd.DataFrame([r]))
+    if focus:
+        st.markdown("#### Why it was flagged")
+        text = data.signal_reason(reasons, focus).iloc[0]
+        st.markdown(f'<div class="br-reason" style="--c:{ui.COLOR[focus]}"><b>{LABELS[focus]} score {score:.2f}</b>'
+                    f'{ui.esc(text or "No reason text for this import.")}</div>', unsafe_allow_html=True)
+        st.caption(f"Only the {LABELS[focus].lower()} signal is shown here. The Combined page shows this import's other scores.")
+        _record(r)
+        return
+    left, right = st.columns([3, 2], gap="large")
     with left:
         st.markdown("#### Why it was flagged")
-        order = [focus] + [k for k in SIGNALS if k != focus] if focus else SIGNALS
         found = False
-        for k in order:
+        for k in SIGNALS:
             text = data.signal_reason(reasons, k).iloc[0]
             if text:
                 found = True
                 st.markdown(f'<div class="br-reason" style="--c:{ui.COLOR[k]}"><b>{LABELS[k]}</b>{ui.esc(text)}</div>',
                             unsafe_allow_html=True)
         if not found:
-            st.caption("No reason text for this line.")
+            st.caption("No reason text for this import.")
     with right:
         own = [r[f"{k}_score"] for k in SIGNALS]
-        cols = [ui.RISK_COLOR[ui.risk(v)] if ui.risk(v) else "#d6d3cb" for v in own]
+        cols = [ui.RISK_COLOR[ui.risk(v)] if ui.risk(v) else ui.RULE for v in own]
         fig = go.Figure(go.Bar(y=[LABELS[k] for k in SIGNALS], x=[0 if pd.isna(v) else v for v in own], orientation="h",
                                marker=dict(color=cols), text=["not checked" if pd.isna(v) else f"{v:.2f}" for v in own],
                                textposition="outside", textfont=dict(color=ui.INK, size=13), cliponaxis=False,
@@ -141,6 +149,10 @@ def detail(r, ctx, focus=None):
                           showlegend=False, margin=dict(l=10, r=40, t=56, b=10))
         ui.chart(fig, height=250)
         st.caption(f"The vertical line is the cut-off, {ctx['cutoff']:.2f}.")
+    _record(r)
+
+
+def _record(r):
     record = data.details_for(r)
     with st.expander("Full declaration record", expanded=False, icon=":material/description:"):
         if record is None:
@@ -158,7 +170,7 @@ def download(df, name):
 
 
 def signal_base(signal, ctx):
-    """Data every team page starts from: source, flagged SQL, summary, monthly series, counts and risk mix."""
+    """Data every signal page starts from (that signal's own score only, no weights): source, flagged SQL, summary, monthly series, counts and risk mix."""
     sel, cutoff = ctx["sel"], ctx["cutoff"]
     src = data.lines_source(sel)
     summ = data.summary(sel)
@@ -176,3 +188,105 @@ def one_in(n, total):
     if not n:
         return "none"
     return f"one in {round(total / n):,}"
+
+
+# ---------------- link analysis ----------------
+ROLES = [("origin", "made in"), ("shipped_from", "shipped from"), ("purchase", "bought from")]
+
+
+def link_analysis(flag, n_left=10, n_countries=12):
+    """Graph of the top flagged importers (or products, when names aren't published) linked to the countries on their
+    routes, then to Colombia. Line width = flagged imports; colour = risk; solid = made in, dashed = shipped from,
+    dotted = bought from."""
+    named = data.run(f"SELECT count(importer_name) / greatest(count(*), 1) AS s FROM ({flag})")["s"].iloc[0]
+    by_importer = named >= 0.5
+    key = "importer_name" if by_importer else "hs2"
+    rows = data.run(f"""WITH top AS (SELECT {key} AS node, count(*) AS n FROM ({flag}) WHERE {key} IS NOT NULL
+                                     GROUP BY ALL ORDER BY n DESC LIMIT {n_left})
+                        SELECT f.{key} AS node, origin, shipped_from, purchase, count(*) AS n, avg(score) AS score
+                        FROM ({flag}) f JOIN top ON f.{key} = top.node GROUP BY ALL""")
+    what = "importers" if by_importer else "products"
+    st.markdown("## Link analysis")
+    st.caption(f"The {n_left} {what} with the most flagged imports, linked to the countries on their routes."
+               + ("" if by_importer else " Importer names aren't published after November 2022, so this period links "
+                  "products (by chapter) instead."))
+    if rows.empty:
+        st.info("Nothing flagged in this period.")
+        return
+    # one edge per (node, country), remembering which roles the country plays
+    edges = {}
+    for _, r in rows.iterrows():
+        for col, role in ROLES:
+            c = r[col]
+            if not isinstance(c, str) or c == "COL":
+                continue
+            e = edges.setdefault((r["node"], c), {"n": 0, "roles": {}, "wsum": 0.0})
+            e["roles"][role] = e["roles"].get(role, 0) + int(r["n"])
+        for c in {r[col] for col, _ in ROLES if isinstance(r[col], str) and r[col] != "COL"}:
+            e = edges[(r["node"], c)]
+            e["n"] += int(r["n"])
+            e["wsum"] += float(r["score"]) * int(r["n"])
+    nodes = rows.groupby("node").apply(lambda g: pd.Series({"n": g["n"].sum(), "score": (g["score"] * g["n"]).sum() / g["n"].sum()}),
+                                       include_groups=False).sort_values("n", ascending=False)
+    ctot = pd.Series({}, dtype=float)
+    for (_, c), e in edges.items():
+        ctot[c] = ctot.get(c, 0) + e["n"]
+    countries = list(ctot.sort_values(ascending=False).head(n_countries).index)
+
+    # Drawn with Plotly: Streamlit strips raw SVG out of st.html / st.markdown in the browser.
+    label = (lambda v: ui.text_or(v, "Not published")) if by_importer else (lambda v: f"{v} {ui.chapter(v)}")
+    LX, CX, COLX = 0.0, 1.0, 1.55
+    ly = {nd: -i for i, nd in enumerate(nodes.index)}
+    span = max(len(nodes) - 1, 1)
+    cy = {c: -j * span / max(len(countries) - 1, 1) for j, c in enumerate(countries)}
+    mid = -span / 2
+    mx = max(e["n"] for (nd, c), e in edges.items() if c in cy)
+    # S-shaped link: straight across in x, eased in y
+    curve = lambda x0, y0, x1, y1: ([x0 + (x1 - x0) * t for t in _T], [y0 + (y1 - y0) * (3 * t ** 2 - 2 * t ** 3) for t in _T])
+    fig = go.Figure()
+    tips_x, tips_y, tips = [], [], []
+    for (nd, c), e in sorted(edges.items(), key=lambda kv: kv[1]["n"]):
+        if c not in cy:
+            continue
+        lvl = ui.risk(e["wsum"] / e["n"]) or "Low"
+        dash = "solid" if "made in" in e["roles"] else "dash" if "shipped from" in e["roles"] else "dot"
+        xs, ys = curve(LX, ly[nd], CX, cy[c])
+        fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines", hoverinfo="skip", showlegend=False, opacity=0.75,
+                                 line=dict(color=ui.RISK_COLOR[lvl], width=1.2 + 6 * e["n"] / mx, dash=dash)))
+        tips_x.append(xs[len(xs) // 2]); tips_y.append(ys[len(ys) // 2])
+        tips.append(f"<b>{ui.esc(label(nd))}</b> and <b>{ui.esc(ui.country(c))}</b><br>"
+                    + "<br>".join(f"{role}: {k:,} flagged imports" for role, k in e["roles"].items()))
+    cmx = max(ctot[c] for c in countries)
+    for c in countries:
+        xs, ys = curve(CX, cy[c], COLX, mid)
+        fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines", hoverinfo="skip", showlegend=False,
+                                 line=dict(color=ui.INK2, width=1 + 4 * ctot[c] / cmx), opacity=0.3))
+    # hover points in the middle of each link
+    fig.add_trace(go.Scatter(x=tips_x, y=tips_y, mode="markers", marker=dict(size=10, color="rgba(0,0,0,0)"),
+                             hovertext=tips, hoverinfo="text", showlegend=False))
+    nd_col = [ui.RISK_COLOR[ui.risk(v) or "Low"] for v in nodes["score"]]
+    fig.add_trace(go.Scatter(
+        x=[LX] * len(nodes), y=[ly[nd] for nd in nodes.index], mode="markers+text", showlegend=False,
+        marker=dict(symbol="square", size=14, color=nd_col, line=dict(color=ui.CARD, width=2)),
+        text=[f"{ui.esc(label(nd)[:30])}  <span style='color:{ui.INK2}'>{int(r['n']):,}</span>   " for nd, r in nodes.iterrows()],
+        textposition="middle left", textfont=dict(size=13, color=ui.INK),
+        hovertext=[f"<b>{ui.esc(label(nd))}</b><br>{int(r['n']):,} flagged imports<br>average score {r['score']:.2f}"
+                   for nd, r in nodes.iterrows()], hoverinfo="text"))
+    fig.add_trace(go.Scatter(
+        x=[CX] * len(countries), y=[cy[c] for c in countries], mode="markers+text", showlegend=False,
+        marker=dict(size=13, color=ui.RAISED, line=dict(color=ui.INK2, width=1.5)),
+        text=[f"   {ui.esc(ui.country(c)[:22])}" for c in countries], textposition="middle right",
+        textfont=dict(size=13, color=ui.INK),
+        hovertext=[f"<b>{ui.esc(ui.country(c))}</b><br>on the routes of {int(ctot[c]):,} flagged imports" for c in countries],
+        hoverinfo="text"))
+    fig.add_trace(go.Scatter(x=[COLX], y=[mid], mode="markers+text", text=["Colombia"], textposition="bottom center",
+                             textfont=dict(size=14, color=ui.INK, family=ui.HEAD), hoverinfo="skip", showlegend=False,
+                             marker=dict(size=26, color=ui.ACCENT)))
+    fig.update_layout(xaxis=dict(visible=False, range=[-1.05, 1.75]), yaxis=dict(visible=False, range=[-span - 0.7, 0.7]),
+                      margin=dict(l=4, r=4, t=8, b=8), hovermode="closest")
+    ui.chart(fig, height=max(len(nodes), len(countries)) * 40 + 60)
+    st.caption("Line width: number of flagged imports. Colour: average risk (red high, amber medium, green low). "
+               "Solid: made in. Dashed: shipped from. Dotted: bought from. Hover over a line or a name for the numbers.")
+
+
+_T = [i / 24 for i in range(25)]
