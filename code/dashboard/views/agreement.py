@@ -16,19 +16,27 @@ src, flag, k = b["src"], b["flag"], b["k"]
 x = data.run(f"SELECT sum(agreement_duty_saved_usd) AS duty, "
              f"{', '.join(f'count_if({c} >= 0.5) AS {c}' for c in CHECKS)} FROM ({flag})").iloc[0]
 
-ui.masthead("Trade agreements watchlist", ctx["period"])
+ui.masthead(ctx["period"])
 ui.headline("Trade-deal claims that look wrong",
             f"{ui.usd(x['duty'])} in duty rests on {int(k['n']):,} doubtful claims",
             "Importers claiming lower duty under a trade agreement must show the goods come from a member country. "
-            "Three checks look for claims where that seems unlikely. The score grows with the duty a claim saves, "
-            "so a wrong claim on expensive goods ranks above one that saves little.", signal=S)
+            "This page ranks claims by the trade agreement score alone.", signal=S)
 ui.figures([
-    ("Claims checked", ui.num(b["checked"]), "lines claiming a trade agreement"),
+    ("Claims checked", ui.num(b["checked"]), "imports claiming a trade agreement"),
     ("Flagged", ui.num(k["n"]), f"{pagekit.one_in(k['n'], b['checked'])} claims checked"),
     ("Duty saved by flagged claims", ui.usd(x["duty"]), "what is at stake if the claims are wrong"),
     ("Value flagged", ui.usd(k["cif"]), "goods at customs value"),
 ])
 ui.risk_mix(k["high"], k["med"], k["low"])
+ui.method(S, [
+    "<b>Check only trade-deal claims.</b> Imports that claim a lower tariff under one of Colombia's trade agreements.",
+    "<b>Run three checks.</b> Was the declared origin in the deal that month? Were the goods shipped from a country "
+    "outside the deal? Does the shipment look like goods from the declared origin? (A model trained on the year "
+    "before answers the last one.) One strong sign is enough, and two weak signs add up.",
+    "<b>Weigh by the duty saved.</b> The doubt is multiplied by the tariff points the claim saves, divided by 10 and "
+    "capped at 1. A claim that saves nothing scores 0, since there is no reason to cheat.",
+    "<b>Read the score.</b> 0.5 or more is flagged. 1 is a strong sign on a claim saving 10 or more tariff points.",
+])
 
 ui.rule()
 st.markdown("## What the checks found")

@@ -5,10 +5,9 @@ from data import LABELS, SIGNALS
 
 ctx = ui.context()
 months = ctx["months"]
-ui.masthead("How it works", ctx["period"])
-ui.headline("Method", "How a line ends up on the watchlist",
-            "Four signals each score every import line they can check, from 0 (nothing unusual) to 1. The scores are "
-            "combined into one. A score of 0.5 or more means worth a look. A flag is a lead for review, not proof of "
+ui.headline("Data and methods", "How an import ends up on the watchlist",
+            "Four signals each score every import they can check, from 0 (nothing unusual) to 1. The scores are "
+            "combined into one. A score of 0.5 or more is flagged. A flag is a lead for review, not proof of "
             "anything illegal: the data has no inspection results.")
 
 st.markdown("## The four signals")
@@ -44,7 +43,7 @@ diagram = f"""
     {box("City–product", "how rare the product is for the city, at weight 0.55", ui.COLOR["city_product"])}
   </div>
   {arrow}
-  {box("Combined score", "The chance that at least one warning is real. 0.5 or more: worth a look.", ui.ACCENT)}
+  {box("Combined score", "The chance that at least one warning is real. 0.5 or more: flagged.", ui.ACCENT)}
 </div>"""
 st.markdown(diagram, unsafe_allow_html=True)
 st.write("")
@@ -62,10 +61,10 @@ with b:
 
 ui.rule()
 st.markdown("## Default weights")
-rows = (f"<tr><td><b>Routing, trade agreement, price</b></td><td class='num'>1</td><td>Each was tuned so 0.5 means worth a look, "
-        f"tested against planted fake frauds, and each flags about 1 to 2 percent of lines alone.</td></tr>"
+rows = (f"<tr><td><b>Routing, trade agreement, price</b></td><td class='num'>1</td><td>Each was tuned so 0.5 means flagged, "
+        f"tested against planted fake frauds, and each flags about 1 to 2 percent of imports alone.</td></tr>"
         f"<tr><td><b>City–product</b></td><td class='num'>0.55</td><td>Its 0.5 is looser (half the national rate), so it counts as "
-        f"supporting evidence. It flags a line alone only when the city imports the product at under a tenth of the national rate.</td></tr>")
+        f"supporting evidence. It flags an import alone only when the city imports the product at under a tenth of the national rate.</td></tr>")
 st.markdown(f"<table class='br-ledger'><tr><th>Signal</th><th class='num'>Weight</th><th>Why</th></tr>{rows}</table>",
             unsafe_allow_html=True)
 ui.note("Customs agencies refine weights like these from inspection results: which warnings led to seizures or fines. "
@@ -82,11 +81,11 @@ ui.rule()
 st.markdown("## Data and pipeline")
 st.markdown(f"""
 The source is DANE's import microdata, {months['year'].min()} to {months['year'].max()}: {int(months['lines'].sum()):,} scored
-import lines, with 2012 used only as history. The data was cleaned and scored with Apache Spark on an AWS cluster. Each
+imports, with 2012 used only as history. The data was cleaned and scored with Apache Spark on an AWS cluster. Each
 signal judges a month only with data from before it, so every month is scored as it would have been when it arrived.
 
-This dashboard reads from the project's S3 bucket. It loads only the lines that could be flagged at some setting (a
-weight can only lower a score), monthly totals over all lines, and the full declaration of a line when you open its
+This dashboard reads from the project's S3 bucket. It loads only the imports that could be flagged at some setting (a
+weight can only lower a score), monthly totals over all imports, and the full declaration of an import when you open its
 case file. New months appear as the pipeline adds them. The code and full methods are in `code/scoring/` in the
 project repository.
 """)

@@ -17,9 +17,9 @@ def reset():
 
 
 ctx0 = ui.context()
-ui.masthead("Combined watchlist", ctx0["period"])
+ui.masthead(ctx0["period"])
 ui.headline("All four signals together", "One ranked list, weighted your way",
-            "A single strong warning is enough to flag a line, and two medium warnings add up. Switch a signal off or "
+            "A single strong warning is enough to flag an import, and two medium warnings add up. Switch a signal off or "
             "lower its weight to see how the list changes.")
 
 with st.container(key="weights"):
@@ -53,7 +53,7 @@ k = data.run(f"""SELECT count(*) AS n, sum(cif_usd) AS cif, count_if(strong_sign
                         count_if(score >= 0.65 AND score < 0.8) AS med, count_if(score < 0.65) AS low FROM ({flag})""").iloc[0]
 st.write("")
 ui.figures([
-    ("Worth a look", ui.num(k["n"]), f"{pagekit.one_in(k['n'], lines_total)} import lines"),
+    ("Imports flagged", ui.num(k["n"]), f"{pagekit.one_in(k['n'], lines_total)} imports"),
     ("Value flagged", ui.usd(k["cif"]), "goods at customs value"),
     ("Two or more strong signals", ui.num(k["multi"]), "the strongest leads"),
     ("Found only by combining", ui.num(k["only_combined"]), "no single signal strong enough alone"),
@@ -63,27 +63,33 @@ ui.risk_mix(k["high"], k["med"], k["low"])
 ui.rule()
 left, right = st.columns([3, 2], gap="large")
 with left:
-    # heat map: share of checked lines each signal flags, by month (up to 24 months ending with the period)
+    # heat map: share of checked imports each signal flags, by month (up to 24 months ending with the period)
     ms = data.monthly_signals(ctx["all"], cutoff).merge(ctx["months"][["year", "month", "label"]], on=["year", "month"])
     ms = ms[ms["label"] <= ctx["period"][1]].tail(24)
     z = [(ms[s] / ms[f"{s}_checked"].where(ms[f"{s}_checked"] > 0)).tolist() for s in SIGNALS]
     fig = go.Figure(go.Heatmap(z=z, x=ms["label"], y=[LABELS[s] for s in SIGNALS], xgap=3, ygap=3,
-                               colorscale=[[0, "#f3e7df"], [0.5, "#d98b74"], [1, "#7f1d1d"]],
-                               hovertemplate="%{y}, %{x}: %{z:.1%} of checked lines flagged<extra></extra>",
+                               colorscale=[[0, "#1f2a38"], [0.5, "#2d72d2"], [1, "#a8cbff"]],
+                               hovertemplate="%{y}, %{x}: %{z:.1%} of checked imports flagged<extra></extra>",
                                colorbar=dict(tickformat=".0%", thickness=10, outlinewidth=0)))
-    fig.update_layout(title="How much each signal flags, month by month", yaxis=dict(autorange="reversed", gridcolor=ui.CARD),
-                      xaxis=dict(nticks=8, linecolor=ui.CARD))
-    ui.chart(fig, height=300)
+    fig.update_layout(title="How much each signal flags, month by month", yaxis=dict(autorange="reversed", gridcolor=ui.CARD,
+                      ticksuffix="  "), xaxis=dict(nticks=8, linecolor=ui.CARD, tickangle=0), margin=dict(l=14, r=24, t=60, b=44))
+    ui.chart(fig, height=330)
 with right:
     d = data.run(f"SELECT strongest, count(*) AS n FROM ({flag}) GROUP BY ALL ORDER BY n DESC")
     d["label"] = d["n"].map(lambda v: f"{v:,}   ({v / max(k['n'], 1):.0%})")
-    ui.chart(ui.hbar(d, "strongest", "n", "Strongest warning on each flagged line", text="label"), height=300)
+    by_label = {LABELS[s]: ui.COLOR[s] for s in SIGNALS}
+    d["color"] = d["strongest"].map(by_label).fillna(ui.INK2)
+    ui.chart(ui.hbar(d, "strongest", "n", "Strongest warning on each flagged import", text="label", color_col="color"),
+             height=330)
+
+ui.rule()
+pagekit.link_analysis(flag)
 
 ui.rule()
 st.markdown("## The ranked list")
 where = pagekit.filters(ctx, "comb")
 c1, c2 = st.columns([1, 2])
-strong_only = c1.toggle("Only lines with two or more strong signals", key="comb_strong")
+strong_only = c1.toggle("Only imports with two or more strong signals", key="comb_strong")
 sort = c2.segmented_control("Sort by", ["Risk", "Value", "Money at stake"], default="Risk", key="comb_sort")
 stake = ("(coalesce(agreement_duty_saved_usd, 0) + CASE WHEN price_direction = 'cheap' AND NOT coalesce(price_extreme_ratio, false) "
          "THEN -coalesce(price_value_gap_usd, 0) ELSE 0 END)")
@@ -91,7 +97,7 @@ order_by = {"Value": "cif_usd DESC", "Money at stake": f"{stake} DESC"}.get(sort
 wl = data.run(f"""SELECT *, {stake} AS stake FROM ({data.combined_sql(src, w, cutoff, where)})
                   {'WHERE strong_signals >= 2' if strong_only else ''} ORDER BY {order_by} LIMIT 500""")
 if wl.empty:
-    st.info("No flagged lines match these filters.")
+    st.info("No flagged imports match these filters.")
     st.stop()
 show = pd.DataFrame({"Score": wl["score"], **pagekit.base_columns(wl),
                      "Made in": wl["origin"].map(ui.country), "Shipped from": wl["shipped_from"].map(ui.country),

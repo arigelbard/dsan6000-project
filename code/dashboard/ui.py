@@ -1,9 +1,10 @@
-"""Shared look and shared state for every dashboard page: a modern briefing design.
+"""Shared look and shared state for every dashboard page: dark slate (from the "Investigation" design preview).
 
-Light grey page, white rounded cards, Plus Jakarta Sans headlines and figures, Inter text, dark sidebar. Risk uses
-stoplight colours (red high, amber medium, green low); lines that aren't flagged get no colour. Each signal has its own identity colour, chosen away
-from the stoplight colours so the two never get confused.
+Near-black page, slate cards, Plus Jakarta Sans headlines and figures, Inter text, blue accent. Risk uses stoplight
+colours (red high, amber medium, green low); imports that aren't flagged get no colour. Each signal has its own
+identity colour, chosen away from the stoplight colours so the two never get confused.
 """
+import math
 import html
 
 import pandas as pd
@@ -14,11 +15,12 @@ import streamlit as st
 import data
 from data import DEFAULT_WEIGHTS, LABELS, SIGNALS
 
-PAPER, CARD, INK, INK2, RULE, ACCENT = "#f5f5f2", "#ffffff", "#16181d", "#6b6f76", "#e4e2dc", "#b42318"
+PAPER, CARD, RAISED, INK, INK2, RULE, ACCENT = "#111418", "#1c2127", "#252a31", "#f6f7f9", "#abb3bf", "#2f343c", "#4c90f0"
+BODY = "#d3d8de"      # paragraph text on dark
 HEAD = "'Plus Jakarta Sans', 'Inter', system-ui, sans-serif"
 SANS = "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif"
-COLOR = {"routing": "#3b6fd8", "agreement": "#8b5cf6", "price": "#0e9fb0", "city_product": "#a16b3f", "combined": INK}
-RISK_LEVELS = [("High", 0.8, "#dc2626"), ("Medium", 0.65, "#e59a0b"), ("Low", 0.5, "#16a34a")]
+COLOR = {"routing": "#5b8def", "agreement": "#a78bfa", "price": "#2ec4d6", "city_product": "#c8915e", "combined": INK}
+RISK_LEVELS = [("High", 0.8, "#e76a6e"), ("Medium", 0.65, "#ec9a3c"), ("Low", 0.5, "#32a467")]
 RISK_COLOR = {name: color for name, _, color in RISK_LEVELS}
 
 TEAMS = {
@@ -42,7 +44,7 @@ def risk(score, cutoff=0.5):
     return "Low"
 
 
-pio.templates["briefing"] = go.layout.Template(layout=dict(
+pio.templates["slate"] = go.layout.Template(layout=dict(
     font=dict(family=SANS, size=14, color=INK),
     title=dict(font=dict(family=HEAD, size=16, color=INK, weight=700), x=0.01, xanchor="left", y=0.95),
     paper_bgcolor=CARD, plot_bgcolor=CARD,
@@ -50,31 +52,30 @@ pio.templates["briefing"] = go.layout.Template(layout=dict(
     yaxis=dict(gridcolor=RULE, gridwidth=1, zeroline=False, linecolor=RULE, tickfont=dict(color=INK2),
                title=dict(font=dict(color=INK2))),
     legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, font=dict(color=INK2), title=None),
-    hoverlabel=dict(bgcolor=CARD, bordercolor=RULE, font=dict(family=SANS, color=INK, size=13)),
+    hoverlabel=dict(bgcolor=RAISED, bordercolor=RULE, font=dict(family=SANS, color=INK, size=13)),
     margin=dict(l=14, r=14, t=60, b=14), bargap=0.35, barcornerradius=5,
 ))
-pio.templates.default = "briefing"
+pio.templates.default = "slate"
 
 CSS = f"""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@600&display=swap');
-.block-container {{padding-top: 1.4rem; padding-bottom: 4rem; max-width: 1320px;}}
+/* room for Streamlit's top bar, which now holds the page menu */
+.block-container {{padding-top: 4.75rem; padding-bottom: 4rem; max-width: 1320px;}}
 h1, h2, h3, h4 {{font-family: {HEAD} !important; letter-spacing: -0.02em;}}
 h2 {{font-size: 1.45rem !important; font-weight: 700 !important; margin-top: .4rem !important;}}
 h4 {{font-size: 1.05rem !important;}}
-/* top bar and headline */
-.br-mast {{display:flex; align-items:center; gap:10px; font: 500 14px {SANS}; color:{INK2}; margin-bottom:22px;}}
-.br-mast b {{color:{INK}; font-weight:600;}}
-.br-mast .sep {{color:#b5b2aa;}}
-.br-mast .pill {{margin-left:auto; background:{CARD}; border:1px solid {RULE}; border-radius:999px; padding:5px 14px; color:{INK}; font-weight:500;}}
-.br-kicker {{display:inline-block; font: 600 13px {SANS}; color:{ACCENT}; background:#fdecea; border-radius:999px; padding:4px 12px; margin:0 0 12px;}}
+/* period line and headline */
+.br-period {{font: 500 14px {SANS}; color:{INK2}; margin: 0 0 14px;}}
+.br-period b {{color:{INK}; font-weight:600;}}
+.br-kicker {{display:inline-block; font: 600 13px {SANS}; color:{ACCENT}; background:rgba(76,144,240,.14); border-radius:999px; padding:4px 12px; margin:0 0 12px;}}
 .br-headline {{font: 800 2.35rem/1.12 {HEAD}; letter-spacing:-0.03em; color:{INK}; margin: 0 0 12px; max-width: 980px;}}
-.br-deck {{font: 400 1.08rem/1.6 {SANS}; color:#4a4e55; max-width: 860px; margin: 0 0 18px;}}
+.br-deck {{font: 400 1.08rem/1.6 {SANS}; color:{BODY}; max-width: 860px; margin: 0 0 18px;}}
 .br-team {{display:inline-flex; align-items:center; gap:9px; font: 500 14px {SANS}; color:{INK2}; margin-bottom:20px;}}
 .br-swatch {{width:12px; height:12px; display:inline-block; border-radius:4px;}}
 /* figure cards */
 .br-figs {{display:grid; gap:14px; margin: 6px 0 18px;}}
-.br-fig {{background:{CARD}; border:1px solid {RULE}; border-radius:16px; padding:18px 20px; box-shadow: 0 1px 2px rgba(16,24,40,.04);}}
+.br-fig {{background:{CARD}; border:1px solid {RULE}; border-radius:16px; padding:18px 20px;}}
 .br-fig .l {{font: 500 14px {SANS}; color:{INK2};}}
 .br-fig .v {{font: 800 2.1rem/1.15 {HEAD}; letter-spacing:-0.02em; color:{INK}; margin-top:6px;}}
 .br-fig .s {{font: 400 13.5px/1.4 {SANS}; color:{INK2}; margin-top:4px;}}
@@ -83,34 +84,42 @@ h4 {{font-size: 1.05rem !important;}}
 .br-sec::before {{content:""; position:absolute; left:0; top:0; right:0; height:5px; background:var(--c);}}
 .br-sec .n {{font: 700 1.15rem {HEAD}; color:{INK}; margin-top:4px;}}
 .br-sec .w {{font: 500 13.5px {SANS}; color:{INK2}; margin:2px 0 10px;}}
-.br-sec .t {{font: 400 14.5px/1.5 {SANS}; color:#3f434a; min-height:64px;}}
+.br-sec .t {{font: 400 14.5px/1.5 {SANS}; color:{BODY}; min-height:64px;}}
 .br-sec .v {{font: 800 1.9rem {HEAD}; letter-spacing:-0.02em; color:{INK}; margin-top:10px;}}
 .br-sec .s {{font: 400 13.5px {SANS}; color:{INK2};}}
+/* "how this score works" box on each signal page */
+.br-method {{background:rgba(255,255,255,.025); border:1px solid #262b32; border-radius:12px; padding:12px 16px; margin: 14px 0 8px; max-width: 980px;}}
+.br-method .h {{font: 600 12.5px {SANS}; letter-spacing:.04em; text-transform:uppercase; color:#8f99a8; margin-bottom:6px;}}
+.br-method ol {{margin:0; padding-left: 1.2rem; font: 400 13.5px/1.55 {SANS}; color:#8f99a8;}}
+.br-method li {{margin-bottom:3px;}} .br-method li b {{color:{INK2}; font-weight:600;}}
+.br-method .f {{font: 400 13px/1.5 {SANS}; color:#738091; margin-top:6px;}}
 /* risk mix bar */
 .br-mix {{display:flex; gap:3px; height:14px; margin:6px 0 10px;}}
 .br-mix div {{border-radius:999px;}}
 .br-mixlegend {{display:flex; gap:24px; font: 400 14px {SANS}; color:{INK2}; align-items:center;}}
 .br-mixlegend b {{color:{INK}; font-weight:600;}}
-.br-badge {{display:inline-block; min-width:46px; text-align:center; color:#fff; font: 600 14px 'JetBrains Mono', monospace; padding:3px 8px; border-radius:7px; vertical-align:middle;}}
+.br-badge {{display:inline-block; min-width:46px; text-align:center; color:{PAPER}; font: 600 14px 'JetBrains Mono', monospace; padding:3px 8px; border-radius:7px; vertical-align:middle;}}
 /* notes and spacing */
-.br-note {{font: 400 14.5px/1.55 {SANS}; color:#3f434a; background:{CARD}; border:1px solid {RULE}; border-radius:12px; padding: 12px 16px; margin: 8px 0 18px;}}
+.br-note {{font: 400 14.5px/1.55 {SANS}; color:{BODY}; background:{CARD}; border:1px solid {RULE}; border-radius:12px; padding: 12px 16px; margin: 8px 0 18px;}}
 .br-rule {{height: 1px; background:{RULE}; margin: 34px 0 18px;}}
-.br-reason {{background:{CARD}; border:1px solid {RULE}; border-left:5px solid var(--c); border-radius:12px; padding: 10px 14px; margin: 10px 0; font: 400 15px/1.55 {SANS}; color:#2b2e34;}}
+.br-reason {{background:{CARD}; border:1px solid {RULE}; border-left:5px solid var(--c); border-radius:12px; padding: 10px 14px; margin: 10px 0; font: 400 15px/1.55 {SANS}; color:{BODY};}}
 .br-reason b {{display:block; font: 600 13.5px {SANS}; color:{INK}; margin-bottom:2px;}}
 /* tables */
-.br-ledger {{width:100%; border-collapse:separate; border-spacing:0; font: 400 14.5px {SANS}; background:{CARD}; border:1px solid {RULE}; border-radius:14px; overflow:hidden;}}
-.br-ledger th {{text-align:left; font: 500 13px {SANS}; color:{INK2}; padding:11px 14px; border-bottom:1px solid {RULE}; background:#fafaf8;}}
-.br-ledger td {{padding:11px 14px; border-bottom:1px solid #f0efeb; vertical-align:top;}}
+.br-ledger {{width:100%; border-collapse:separate; border-spacing:0; font: 400 14.5px {SANS}; color:{BODY}; background:{CARD}; border:1px solid {RULE}; border-radius:14px; overflow:hidden;}}
+.br-ledger th {{text-align:left; font: 500 13px {SANS}; color:{INK2}; padding:11px 14px; border-bottom:1px solid {RULE}; background:{RAISED};}}
+.br-ledger td {{padding:11px 14px; border-bottom:1px solid #262b32; vertical-align:top;}}
+.br-ledger td b {{color:{INK};}}
 .br-ledger tr:last-child td {{border-bottom:none;}}
-.br-ledger .num {{text-align:right; font-weight:600; font-variant-numeric: tabular-nums;}}
+.br-ledger .num {{text-align:right; font-weight:600; color:{INK}; font-variant-numeric: tabular-nums;}}
 /* charts and tables as cards */
-div[data-testid="stPlotlyChart"] {{background:{CARD}; border:1px solid {RULE}; border-radius:16px; padding:6px; overflow:hidden;}}
+div[data-testid="stPlotlyChart"] {{background:{CARD}; border:1px solid {RULE}; border-radius:16px; overflow:hidden;}}
 div[data-testid="stDataFrame"] {{border-radius:14px; overflow:hidden;}}
 /* the combined page's control panel */
-.st-key-weights {{background:#16181d; padding: 18px 22px 10px; border-radius: 16px;}}
-.st-key-weights p, .st-key-weights label, .st-key-weights span {{color:#eef0f3 !important;}}
-section[data-testid="stSidebar"] .br-side {{font: 800 1.2rem {HEAD}; letter-spacing:-0.02em; color:#fff; margin:0;}}
-section[data-testid="stSidebar"] .br-side-s {{font: 400 13.5px {SANS}; color:#9aa0aa; margin:2px 0 16px;}}
+.st-key-weights {{background:{RAISED}; border:1px solid {RULE}; padding: 18px 22px 10px; border-radius: 16px;}}
+section[data-testid="stSidebar"] .br-side {{font: 800 1.2rem {HEAD}; letter-spacing:-0.02em; color:{INK}; margin:0;}}
+section[data-testid="stSidebar"] .br-side-s {{font: 400 13.5px {SANS}; color:{INK2}; margin:2px 0 16px;}}
+section[data-testid="stSidebar"] .br-side-note {{font: 400 13px/1.5 {SANS}; color:{INK2}; background:{RAISED}; border:1px solid {RULE}; border-radius:10px; padding:10px 12px; margin:6px 0 12px;}}
+section[data-testid="stSidebar"] .br-side-note b {{color:{INK}; font-weight:600;}}
 </style>
 """
 
@@ -172,18 +181,21 @@ def context():
 
 
 # ---------------- components ----------------
-def masthead(section, period):
-    st.markdown(f'<div class="br-mast"><span>Customs Risk Watchlist</span><span class="sep">/</span><b>{esc(section)}</b>'
-                f'<span class="pill">{esc(period_text(period))}</span></div>', unsafe_allow_html=True)
+def masthead(period):
+    """The chosen period, above the headline (the page menu at the top already says which page this is)."""
+    st.markdown(f'<div class="br-period">Showing <b>{esc(period_text(period))}</b></div>', unsafe_allow_html=True)
+
+
+def method(signal, steps, footnote=None):
+    """'How this score works' box for one signal: numbered steps (HTML allowed), about that signal only."""
+    items = "".join(f"<li>{s}</li>" for s in steps)
+    st.markdown(f'<div class="br-method" style="--c:{COLOR[signal]}"><div class="h">How the {esc(LABELS[signal].lower())} score works</div>'
+                f'<ol>{items}</ol>' + (f'<div class="f">{footnote}</div>' if footnote else "") + '</div>', unsafe_allow_html=True)
 
 
 def headline(kicker, title, deck=None, signal=None):
-    team = ""
-    if signal:
-        team = (f'<div class="br-team"><span class="br-swatch" style="background:{COLOR[signal]}"></span>'
-                f'For the {esc(TEAMS[signal][0].lower())} team</div>')
     st.markdown(f'<p class="br-kicker">{esc(kicker)}</p><div class="br-headline">{esc(title)}</div>'
-                + (f'<div class="br-deck">{esc(deck)}</div>' if deck else "") + team, unsafe_allow_html=True)
+                + (f'<div class="br-deck">{esc(deck)}</div>' if deck else ""), unsafe_allow_html=True)
 
 
 def figures(items):
@@ -230,10 +242,10 @@ def trend(df, y, color, title, period, fmt=".1%"):
     return fig
 
 
-def hbar(df, y, x, title, color=INK, text=None, hover=None):
-    """Ranked horizontal bars, value at the tip. hover: list of (column, label)."""
+def hbar(df, y, x, title, color=ACCENT, text=None, hover=None, color_col=None):
+    """Ranked horizontal bars, value at the tip. hover: list of (column, label). color_col: a colour per bar."""
     df = df.iloc[::-1]
-    fig = go.Figure(go.Bar(y=df[y], x=df[x], orientation="h", marker=dict(color=color),
+    fig = go.Figure(go.Bar(y=df[y], x=df[x], orientation="h", marker=dict(color=df[color_col] if color_col else color),
                            text=df[text] if text is not None else df[x].map(lambda v: f"{v:,.0f}"),
                            textposition="outside", textfont=dict(color=INK, size=13), cliponaxis=False,
                            customdata=df[[c for c, _ in hover]] if hover else None,
@@ -248,8 +260,18 @@ def risk_style(df, col="Score"):
     """Pandas Styler: the score cell becomes a red / amber / green square with the number in it."""
     def cell(v):
         r = risk(v)
-        return f"background-color:{RISK_COLOR[r]}; color:white; font-weight:600; text-align:center" if r else "color:#6b6f76"
+        return f"background-color:{RISK_COLOR[r]}; color:{PAPER}; font-weight:600; text-align:center" if r else f"color:{INK2}"
     return df.style.map(cell, subset=[col]).format({col: "{:.2f}"})
 
 
 MONEY = st.column_config.NumberColumn(format="$%,.0f")
+SCALE = [[0, "#1f3a5f"], [0.5, "#2d72d2"], [1, "#a8cbff"]]     # sequential blue for "share" colours (dark to bright)
+
+
+def shade(values):
+    """A colour per value on SCALE, brighter for larger values."""
+    from plotly.colors import sample_colorscale
+    v = pd.Series(values, dtype=float)
+    lo, hi = v.min(), v.max()
+    t = ((v - lo) / (hi - lo) if hi > lo else v * 0 + 1).fillna(0).clip(0, 1)
+    return sample_colorscale(SCALE, list(0.25 + 0.75 * t))

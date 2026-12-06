@@ -1,20 +1,26 @@
 # Customs Risk Watchlist dashboard
 
-A Streamlit app over the risk scores, built around the idea that each signal serves a different team:
+A Streamlit app over the risk scores, built around the idea that each signal serves a different team. The menu runs
+across the top: Overview, Combined, Watchlists (one page per signal) and About. Dark slate theme.
 
 | Page | For | Shows |
 |---|---|---|
 | **Overview** | everyone | totals for the period, one card per team, monthly trends, where combined flags concentrate |
-| **Combined watchlist** | risk management, inspection planning | one ranked list; switch signals on/off and set each weight (defaults 1, 1, 1, 0.55) |
-| **Routing** | smuggling & routing control | unusual shipped-from / bought-from countries, route types, a route map, warnings (invoicing-risk jurisdictions, origin disguise, contraband-prone products, border offices) |
+| **Combined** | risk management, inspection planning | one ranked list; switch signals on/off and set each weight (defaults 1, 1, 1, 0.55); link analysis |
+| **Routing** | smuggling & routing control | unusual shipped-from / bought-from countries, route types, a route map, link analysis, warnings (invoicing-risk jurisdictions, origin disguise, contraband-prone products, border offices) |
 | **Trade agreements** | origin verification | claims that look wrong, which check fired, duty saved, by agreement |
 | **Price** | customs valuation | declared vs expected price per kg, under- vs over-priced, value gap |
 | **City–product** | importer risk profiling | products unusual for the importer's city (front-company pattern) |
-| **How it works** | everyone | the signals, the combining formula and the default weights in plain words |
+| **Data and methods** (About) | everyone | the signals, the combining formula, the default weights and the data, in plain words |
 
-Every watchlist has the same filter row (origin, chapter, customs office, importer name), a ranked table, a CSV
-download, and a detail panel (click a row) with each signal's reason and the line's four scores. The sidebar sets the
-period and the "worth a look" cut-off for all pages.
+Every signal page uses that signal's own score only (no weights). It has a short "How the score works" box, the same
+filter row (origin, chapter, customs office, importer name), a ranked table, a CSV download, and a case file (click a
+row) with that signal's reason. The Combined page's case file shows all four scores. The side panel sets the period and
+the "Flag imports" cut-off for all pages.
+
+Link analysis (Combined and Routing): the 10 importers with the most flagged imports, linked to the countries on their
+routes and then to Colombia. Importer names aren't published after November 2022, so for later periods it links
+product chapters instead.
 
 Files: `app.py` (navigation and sidebar), `views/` (one file per page), `pagekit.py` (filters, table, detail panel),
 `ui.py` (colours, chart style, tiles), `data.py` (DuckDB queries and the combined-score formula), theme in
