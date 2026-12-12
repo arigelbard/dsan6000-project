@@ -1,0 +1,5 @@
+## Routing mismatch {#sec-methods-routing}
+
+<!-- TODO: the two models, surprise points, context boosts, and the 0-1 score
+Sources: code/scoring/routing-methodology.md, code/scoring/routing-scoring.ipynb
+-->

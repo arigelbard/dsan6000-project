@@ -1,0 +1,50 @@
+---
+title: "Customs Risk Watchlist: Flagging Unusual Imports in Colombia"
+author:
+  - name: Fareeza Ali
+  - name: Pavlos Baffes
+  - name: Ari Gelbard
+date: today
+jupyter: python3
+abstract: |
+  TODO: write this last. Cover the problem, the data, the method, and the main result in about 200 words.
+---
+
+{{< include sections/_introduction.qmd >}}
+
+{{< include sections/_background.qmd >}}
+
+{{< include sections/_data.qmd >}}
+
+{{< include sections/_eda.qmd >}}
+
+{{< include sections/_methods-overview.qmd >}}
+
+{{< include sections/_methods-routing.qmd >}}
+
+{{< include sections/_methods-agreement.qmd >}}
+
+{{< include sections/_methods-price.qmd >}}
+
+{{< include sections/_methods-city-product.qmd >}}
+
+{{< include sections/_methods-combined.qmd >}}
+
+{{< include sections/_validation.qmd >}}
+
+{{< include sections/_results.qmd >}}
+
+{{< include sections/_dashboard.qmd >}}
+
+{{< include sections/_discussion.qmd >}}
+
+{{< include sections/_conclusion.qmd >}}
+
+{{< include sections/_contributions.qmd >}}
+
+# References {.unnumbered}
+
+::: {#refs}
+:::
+
+{{< include sections/_appendix.qmd >}}

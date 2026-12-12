@@ -1,0 +1,24 @@
+# Data and pipeline {#sec-data}
+
+## Source data
+
+<!-- TODO
+- DANE import microdata, January 2012 to December 2025; one row per declaration line
+- Main fields, and what changes over time (country codes, importer names end in November 2022)
+Sources: README.md, code/cleaning/DATA_DICTIONARY.md
+-->
+
+## Cleaning
+
+<!-- TODO
+- Repairs, warnings, quarantined rows, and which signals can use each row
+Sources: code/cleaning/data-cleaning.ipynb, code/cleaning/signal-cleaning.ipynb, code/lookups/README.md
+-->
+
+## Architecture
+
+<!-- TODO
+- S3, Spark on EC2, Parquet partitioned by year and month, then the Streamlit dashboard
+- Run times and cluster size. A pipeline diagram would fit here
+Sources: "Pipeline and schema.html", outputs/aws-spark-cluster-setup.md, outputs/agreement-scoring-notes.md
+-->

@@ -30,4 +30,5 @@ package = false
 [dependency-groups]
 dev = [
     "nbconvert>=7.17.2",
+    "pyyaml>=6.0.4",
 ]

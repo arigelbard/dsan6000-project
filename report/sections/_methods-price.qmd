@@ -1,0 +1,5 @@
+## Price anomaly {#sec-methods-price}
+
+<!-- TODO: last year's baseline, shipment-size adjustment, market shift, and the 0-1 score
+Source: code/scoring/price-scoring.ipynb, "Background: how the score works"
+-->

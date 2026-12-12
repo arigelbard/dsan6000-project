@@ -1,0 +1,7 @@
+# Data dictionary {.appendix .unnumbered}
+
+<!-- TODO: the main columns. Source: code/cleaning/DATA_DICTIONARY.md -->
+
+# Cluster setup {.appendix .unnumbered}
+
+<!-- TODO. Source: outputs/aws-spark-cluster-setup.md -->

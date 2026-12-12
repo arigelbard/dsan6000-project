@@ -14,3 +14,7 @@ CLAUDE.local.md
 
 # Python caches
 __pycache__/
+
+# Quarto report (rendered output)
+report/_manuscript/
+report/.quarto/

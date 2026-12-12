@@ -1,0 +1,5 @@
+## City-product mismatch {#sec-methods-city-product}
+
+<!-- TODO: smoothed lift over the previous 12 months, design choices, and the 0-1 score
+Source: code/scoring/city-product-score.ipynb, "Background: why a score, and why this one"
+-->

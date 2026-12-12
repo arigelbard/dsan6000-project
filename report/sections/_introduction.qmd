@@ -1,0 +1,9 @@
+# Introduction {#sec-introduction}
+
+<!-- TODO
+- The problem: customs fraud and trade-based money laundering in Colombia
+- Research question: can import declarations alone produce a useful watchlist?
+- Why it needs big data tools: 45.3 million declaration lines, 2012-2025
+- The four signals in one sentence each, then the main result
+Sources: code/dashboard/views/methodology.py (signal descriptions), README.md
+-->

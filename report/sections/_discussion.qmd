@@ -1,0 +1,10 @@
+# Discussion and limitations {#sec-discussion}
+
+<!-- TODO
+- What the results mean for a customs agency
+- No inspection results: flags are leads, not proof
+- The weights are judgment calls
+- Importer names end in November 2022
+- Many city-product flags are long-standing patterns (city-product-score.ipynb, section 7.2)
+Sources: "Limits" in routing-methodology.md and agreement-methodology.md
+-->

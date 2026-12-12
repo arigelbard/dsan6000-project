@@ -1,0 +1,39 @@
+# Results {#sec-results}
+
+## Flagged imports by year
+
+<!-- TODO: write around this table. It is also a working example of loading a file from outputs/. -->
+
+```{python}
+#| label: tbl-flagged-by-year
+#| tbl-cap: "Import lines flagged by the combined score (0.5 or more), by year."
+import pandas as pd
+from IPython.display import Markdown
+
+by_year = pd.read_csv("../outputs/combined_scores_by_year.csv")
+columns = ["lines", "flagged", "only_by_combining"]
+total = by_year[columns].sum().to_frame().T.assign(year="Total")
+table = pd.concat([by_year[["year", *columns]], total], ignore_index=True)
+
+rows = [
+    f"| {r.year} | {int(r.lines):,} | {int(r.flagged):,} | {r.flagged / r.lines:.1%} | {int(r.only_by_combining):,} |"
+    for r in table.itertuples()
+]
+header = ["| Year | Lines scored | Flagged | Share flagged | Flagged only by combining |", "|:--|--:|--:|--:|--:|"]
+Markdown("\n".join(header + rows))
+```
+
+## What drives the flags
+
+<!-- TODO. Source: outputs/combined_flag_drivers.csv, outputs/*_scores_by_year.csv -->
+
+## Where flags concentrate
+
+<!-- TODO: origins, products and customs offices. Source: the dashboard's overview page -->
+
+## Case studies
+
+<!-- TODO: two or three flagged imports, explained
+Source: outputs/combined_top_leads.csv
+The report will be public and a flag is not proof, so don't name importers or print tax IDs.
+-->

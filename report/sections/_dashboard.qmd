@@ -1,0 +1,6 @@
+# Dashboard {#sec-dashboard}
+
+<!-- TODO: who uses it, how they would work through a watchlist, screenshots, and the link if it is deployed
+Source: code/dashboard/README.md
+Save screenshots in report/images/
+-->

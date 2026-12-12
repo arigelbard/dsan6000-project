@@ -8,6 +8,7 @@
 | `code/eda/` | Exploratory notebooks, one per signal; rendered HTML in `code/eda/rendered/` |
 | `code/lookups/` | Small reference tables (countries, cities, customs offices, agreements, ...), described in its own [README](code/lookups/README.md) |
 | `outputs/` | Outputs to share |
+| `report/` | The report, a Quarto manuscript. How to write and publish it is in its [README](report/README.md) |
 | `Pipeline and schema.html` | Pipeline and schema design |
 | `pyproject.toml`, `uv.lock` | Python environment |
 | `data/` | Local data, created by the notebooks. Not in git |

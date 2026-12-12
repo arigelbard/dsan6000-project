@@ -1,0 +1,19 @@
+# Exploratory analysis {#sec-eda}
+
+<!-- One or two findings per signal: the ones that shaped its score. -->
+
+## Routing
+
+<!-- TODO. Source: code/eda/routing-mismatch-eda.ipynb, section 12 -->
+
+## Trade agreements
+
+<!-- TODO. Source: code/eda/trade-agreement-origin-eda.ipynb, sections 11 and 19 -->
+
+## Prices
+
+<!-- TODO. Source: code/eda/price-anomaly-eda.ipynb, "Summary" -->
+
+## Products by city
+
+<!-- TODO. Source: code/eda/sector-product-eda-combined.ipynb, "Summary" -->

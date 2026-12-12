@@ -1,0 +1,9 @@
+# Background {#sec-background}
+
+<!-- TODO
+- The fraud pattern behind each signal: hub laundering, third-party invoicing, false origin,
+  under- and over-invoicing, front companies
+- Guidance from FATF, the World Customs Organization and the EU anti-fraud office
+- Related work on customs risk scoring. Add each source to references.bib
+Sources: "What it looks for" in code/scoring/routing-methodology.md and agreement-methodology.md
+-->

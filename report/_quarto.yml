@@ -1,0 +1,24 @@
+project:
+  type: manuscript
+  render:
+    - index.qmd
+
+manuscript:
+  article: index.qmd
+  # Setting this also lets the report render without logging in to GitHub
+  manuscript-url: https://arigelbard.github.io/dsan6000-project/
+
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    # Publish only the figures we embed from notebooks, not the whole notebooks
+    notebook-links: false
+    notebook-view: false
+
+execute:
+  echo: false
+  warning: false
+
+bibliography: references.bib

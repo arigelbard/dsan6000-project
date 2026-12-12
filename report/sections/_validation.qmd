@@ -1,0 +1,19 @@
+# Validation {#sec-validation}
+
+<!-- There are no inspection results, so say clearly what these tests can and can't show. -->
+
+## Routing
+
+<!-- TODO. Sources: outputs/routing_*planted_test_results.csv; "How we chose the method" in routing-methodology.md -->
+
+## Trade agreements
+
+<!-- TODO. Sources: outputs/agreement_sample_fakes_results.csv; "How we tested it" in agreement-methodology.md -->
+
+## Prices
+
+<!-- TODO. Sources: outputs/price_planted_test_results.csv; section 6 of price-scoring.ipynb -->
+
+## Products by city
+
+<!-- TODO. Source: sections 6 and 7 of city-product-score.ipynb -->

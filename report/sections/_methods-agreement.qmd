@@ -1,0 +1,5 @@
+## Trade agreement origin {#sec-methods-agreement}
+
+<!-- TODO: the three checks, suspicion, and the duty weight
+Sources: code/scoring/agreement-methodology.md, code/scoring/agreement-scoring.ipynb
+-->

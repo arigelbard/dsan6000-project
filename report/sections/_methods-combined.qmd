@@ -1,0 +1,9 @@
+## Combined score {#sec-methods-combined}
+
+<!-- TODO: the formula below, why routing and trade agreement can count as one, and the weights
+Source: code/scoring/combined-scoring.ipynb
+-->
+
+$$
+\text{combined} = 1 - (1 - \text{route and deal})\,(1 - \text{price})\,(1 - 0.55 \times \text{city-product})
+$$ {#eq-combined}
