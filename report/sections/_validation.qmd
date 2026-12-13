@@ -12,7 +12,84 @@
 
 ## Prices
 
-<!-- TODO. Sources: outputs/price_planted_test_results.csv; section 6 of price-scoring.ipynb -->
+No import line is labeled as fraud, so we can't measure how many flagged prices are real cases.
+Instead, we ran five checks on whether the score behaves as intended (see @sec-methods-price for how $z$ and the score are defined).
+
+### Stability
+
+The share of scored lines flagged (a score of 0.5 or more) stayed between 0.64% and 0.88% every year from 2013 to 2025, or 0.74% overall.
+It held steady even in 2021 and 2022, when 26–27% of scored lines were in products whose typical price had moved by about 25% or more in a year, compared with 12–16% in the years before.
+
+### Shipment size
+
+If the size adjustment works, the median $z$ should be close to 0 at every shipment weight.
+
+| Shipment weight | No adjustment | One slope for all products | Final score | Flagged by final score |
+|:--|--:|--:|--:|--:|
+| 1–10 kg | 0.51 | 0.00 | −0.04 | 0.91% |
+| 10–100 kg | 0.10 | 0.11 | 0.04 | 0.69% |
+| 100 kg–1 t | −0.29 | 0.06 | −0.01 | 0.67% |
+| 1–10 t | −0.48 | 0.01 | 0.01 | 0.66% |
+| 10–100 t | −0.55 | 0.05 | 0.00 | 0.67% |
+| Over 100 t | −0.59 | 0.47 | 0.31 | 0.32% |
+
+: Median $z$ by shipment weight, 2013–2025, and the share of lines flagged by the final score. The first two columns are from the exploratory analysis, which included fuel and had no market shift. {#tbl-price-size}
+
+Without an adjustment, large shipments looked cheap (@tbl-price-size).
+In the final score, the median stays within 0.04 of zero up to 100 t, which covers 99% of scored lines.
+Heavier shipments still look slightly expensive, so the score may miss some under-invoicing in the largest bulk shipments.
+
+### Subgroups
+
+| Subgroup | Share of lines | Flagged cheap | Flagged expensive | Flagged in total |
+|:--|--:|--:|--:|--:|
+| **All scored lines** | 100% | 0.41% | 0.33% | 0.74% |
+| Compared at 10-digit level | 83.5% | 0.42% | 0.34% | 0.76% |
+| Compared at HS6 level | 4.5% | 0.76% | 0.60% | 1.36% |
+| Compared at HS4 level | 12.0% | 0.14% | 0.17% | 0.31% |
+| Colombian or free-zone origin | 0.6% | 1.70% | 1.32% | 3.02% |
+| Net weight probably estimated | 31.5% | 0.51% | 0.24% | 0.75% |
+| Likely government importer | 0.4% | 0.23% | 2.41% | 2.64% |
+
+: Share of scored lines flagged, by subgroup, 2013–2025. Subgroups overlap. {#tbl-price-subgroups}
+
+Goods of Colombian or free-zone origin and likely government importers are flagged three to four times as often as average (@tbl-price-subgroups).
+Both are under 1% of lines, but their flags need extra care: government purchases, for example, may be specialized goods that cost more than others under the same code.
+
+### Planted prices
+
+To see what the score can detect, we multiplied the prices of a random 1% of scored lines (350,207) by known factors and scored them again against the same expected prices.
+
+| Price multiplied by | Flagged (0.5 or more) | Any score above 0 |
+|:--|--:|--:|
+| 0.1 | 22.3% | 71.9% |
+| 0.2 | 10.6% | 50.4% |
+| 0.5 | 2.4% | 19.2% |
+| 1 (unchanged) | 0.75% | 8.3% |
+| 2 | 2.4% | 18.9% |
+| 5 | 10.4% | 50.4% |
+| 10 | 22.0% | 71.9% |
+
+: Share of planted lines that the score catches, by size of the price change. {#tbl-price-planted}
+
+The score flags only large distortions, and only some of those (@tbl-price-planted).
+A price cut to a tenth is flagged 22% of the time, about 30 times the normal rate, but a halved price only 2.4% of the time.
+The main limit is how much prices normally vary within a product code: a tenfold change is enough to flag a typical line only if the group's spread is 0.25 or less on the log scale.
+Price alone will therefore miss most moderate under-invoicing, but weaker scores still add to warnings from the other signals in the combined score.
+
+### Manual review
+
+We read the 25 flagged lines with the largest dollar gap on each side, leaving out prices 100 times or more above or below the expected price.
+
+The cheap side gives plausible leads.
+Of its 25 lines, 17 were phones and laptops from China declared at USD 3 to 11 per kilogram, when USD 160 to 240 was expected.
+This could be under-invoicing, or cheaper goods such as accessories declared under the wrong code.
+
+The expensive side mostly shows a weakness of the method.
+In 22 of its 25 lines, including 18 of aircraft engines, the product was compared with a whole HS4 heading of unlike goods.
+Halving HS4 scores didn't remove them, because an extreme price still reaches exactly 0.5, the cut-off for a flag.
+
+These are the largest gaps, not a random sample, so they don't show how accurate the other flags are.
 
 ## Products by city
 
