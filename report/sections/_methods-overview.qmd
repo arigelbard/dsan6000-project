@@ -1,9 +1,17 @@
 # Methods {#sec-methods}
 
-<!-- TODO: what all four signals share
-- Scores run from 0 to 1, and 0.5 means "worth a look"
-- Each line is judged only against earlier data. Check the exceptions before writing this:
-  the price score's market shift uses the current year
-- 2012 is used only as history
-Sources: the methodology files and scoring notebooks listed in the sections below
--->
+We evaluate import declaration lines using four signals that examine different aspects of an import:
+
+- **Routing mismatch** measures unusual combinations of origin, shipped-from, and seller countries.
+- **Trade agreement origin** checks claims for reduced tariffs against agreement membership and import characteristics.
+- **Price anomaly** compares declared prices with expected prices for similar goods.
+- **City–product mismatch** identifies products imported less often in a city than its overall import activity would suggest.
+
+We score imports from 2013 to 2025, using 2012 as the first year of historical data.
+The methods compare imports with earlier records, using the reference periods described in each subsection.
+The price signal also adjusts for market-wide changes using prices from the year being scored.
+
+Each signal produces a score between 0 and 1, with higher values indicating stronger anomalies under that method.
+An import can receive scores from several signals, while signals that do not apply or lack the required data leave it unscored.
+We then combine the available scores into a single watchlist and use 0.5 as the default cutoff for review.
+The following subsections explain each signal and how they are combined.
