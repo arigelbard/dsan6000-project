@@ -1,10 +1,45 @@
 # Discussion and limitations {#sec-discussion}
 
-<!-- TODO
-- What the results mean for a customs agency
-- No inspection results: flags are leads, not proof
-- The weights are judgment calls
-- Importer names end in November 2022
-- Many city-product flags are long-standing patterns (city-product-score.ipynb, section 7.2)
-Sources: "Limits" in routing-methodology.md and agreement-methodology.md
--->
+## What the results mean for a customs agency
+
+The combined score flags 1.36 million of the 42.4 million import lines scored, or 3.2%, and the yearly share stays between 2.9% and 3.7%.
+That is still about 104,000 lines a year, so the ranking is more useful than the flag itself.
+A natural place to start is the lines where two or more signals are strong on their own, of which there are only about 1,600 a year.
+
+Combining the signals finds lines that none of them would flag alone.
+About one in five flagged lines (21%) has no strong signal, only weaker warnings that add up.
+
+The combined list is mostly a routing list, though: routing is the strongest signal on 55% of flagged lines, followed by price (23%), city–product (12%) and trade agreements (9%).
+A team that checks valuation or origin claims would do better to start from its own signal's list, which is why the dashboard has a page for each (@sec-dashboard).
+
+The published data covers imports that have already been declared, so our version fits audits after the fact.
+To screen shipments as they arrive, an agency would need to run the pipeline on its own live declarations.
+One part would have to change: the price score's market shift uses prices from the whole year being scored (@sec-methods-price), so it would have to be estimated from the months available so far.
+
+## Limitations
+
+**Flags provide leads to possible fraud.**
+We have no inspection results, so we can't say how many flagged lines are fraud, or how much fraud the scores miss.
+The planted tests in @sec-validation show only that the signals react to the patterns we designed.
+Many flags have an ordinary explanation.
+Oilfield companies move their own equipment between countries, which looks like a strange route, and landlocked Bolivia exports soy through Argentina and Chile, which looks like a doubtful origin claim.
+Typing errors also score high: about one in eight price flags is 100 times or more away from the expected price, which is usually a data error or an unusual product rather than fraud.
+
+**A low score doesn't clear a shipment.**
+The signals look for details that don't fit together, so a false declaration that is consistent throughout can pass.
+When we planted Chinese goods relabelled with a consistent paper trail, the trade agreement signal flagged about half of them.
+The routing signal put only 5% of a similar set among its most unusual 1% of lines.
+Price misses most moderate changes: it flagged 22% of prices cut to a tenth, but only 2.4% of prices cut in half.
+
+**The weights and cut-offs are judgment calls.**
+Routing, trade agreement and price count fully, and city–product counts at 0.55 because its scale is looser (@sec-methods-combined).
+We chose these values by reasoning about what each score means, not by fitting them to known cases, and we didn't measure how much the list changes under other weights.
+The combined score is therefore not a probability, and 0.8 doesn't mean an 80% chance of fraud.
+The formula also treats the signals as independent, apart from one correction for routing and trade agreement warnings about the same route.
+Analysts can change the weights in the dashboard, but only inspection results could show which weights work best.
+
+**Scores are not equally reliable for every line.**
+A signal that can't check a line counts as zero in the combined score, so lines checked by fewer signals have fewer chances to be flagged.
+Fuel, for example, gets no price score.
+Price flags are weaker for products compared within a broad 4-digit heading, which produced most of the largest "too expensive" gaps we reviewed by hand.
+Scores for 2013 rest on a single year of history with no importer cities, so they are less certain than later ones.
