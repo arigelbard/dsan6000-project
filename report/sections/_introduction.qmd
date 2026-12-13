@@ -1,9 +1,9 @@
 # Introduction {#sec-introduction}
 
-<!-- TODO
-- The problem: customs fraud and trade-based money laundering in Colombia
-- Research question: can import declarations alone produce a useful watchlist?
-- Why it needs big data tools: 45.3 million declaration lines, 2012-2025
-- The four signals in one sentence each, then the main result
-Sources: code/dashboard/views/methodology.py (signal descriptions), README.md
--->
+According to DIAN, Colombia's national tax and customs agency, an estimated US$5.6 Billion of import fraud occurs every year [@noauthor_prensa_nodate]. This fraud can take the form of false declarations, undervaluation of goods, wrong tariff classifications, and false certificates of origin [@hawkins_corruption_2022]. Unfortunately, due to the sheer number of declarations, customs can only inspect a small share of these shipments. Customs agencies usually decide what to inspect with risk rules built from past cases, and some newer approaches attempt to train models on past inspection results. However, both of these methods depend on a record of what fraud has looked like before, which public trade data does not include.
+
+This project takes a different approach and categorizes imports by how unusual they look, which doesn't require any record of past fraud. Using public import microdata from DANE, Colombia's national department of statistics, we build four unsupervised signals, each aimed at a fraud pattern described in customs and anti-money-laundering guidance. The signals look at the route a shipment took, the trade agreement it claims, its declared price, and whether the product is unusual for the importer's city. Each signal scores how unusual a declaration line is compared with earlier, comparable lines, from 0 to 1, and gives a plain-language reason for its score. The four scores are then combined into one, which separates imports that look ordinary from those worth a closer look. Lines that score 0.5 or more fall in the second group and make up the watchlist.
+
+The data covers 45.3 million declaration lines from January 2012 to December 2025. Because each line is compared with a large history of earlier lines, we cleaned and scored the data with Apache Spark on an AWS cluster, and built a dashboard to explore the results. Of the 42.4 million lines scored from 2013 to 2025, about 1.36 million (3.2%) were flagged, about a fifth of them only because two or more moderate warnings combined. Because there are no inspection results to check against, a flag is a lead for review, not evidence of fraud.
+
+The rest of the report is organised as follows. @sec-background describes the fraud patterns behind the signals and how customs agencies select shipments. @sec-data covers the data and pipeline, @sec-eda the exploratory findings that shaped each signal, and @sec-methods the four signals and how they are combined. @sec-validation tests the signals, @sec-results and @sec-dashboard present the watchlist, and @sec-discussion and @sec-conclusion discuss its limits and what could come next.
