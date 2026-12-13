@@ -1,5 +1,68 @@
 ## Price anomaly {#sec-methods-price}
 
-<!-- TODO: last year's baseline, shipment-size adjustment, market shift, and the 0-1 score
-Source: code/scoring/price-scoring.ipynb, "Background: how the score works"
--->
+The price anomaly signal compares the declared price per kilogram of each import line with an expected price for the same product.
+The expected price starts from the product's median price in the previous calendar year, then adjusts for shipment size and for market-wide price changes.
+The further the declared price is from the expected price, relative to how much that product's prices normally vary, the higher the score.
+
+### Median price
+
+Prices are compared within product groups.
+A product group is the most specific product code with at least 500 import lines in the previous year: the 10-digit tariff line if possible, otherwise the 6-digit code (HS6), otherwise the 4-digit heading (HS4).
+Foreign goods are kept separate from goods of Colombian or free-zone origin.
+For group $g$ and scoring year $t$, the median log price is
+
+$$
+m_g = \operatorname{median}\left\{ \log_{10} p_j \;:\; j \in g,\ \text{year}(j) = t-1 \right\},
+\qquad p_j = \frac{\text{CIF value}_j \text{ (USD)}}{\text{net weight}_j \text{ (kg)}}
+$$ {#eq-price-median}
+
+We use logs so that a price twice the median and a price half the median are equally far from it.
+
+### Shipment size adjustment
+
+Price per kilogram falls as shipments get heavier, so without an adjustment large shipments would look underpriced.
+For import line $i$, the adjustment is
+
+$$
+a_i = b_g \left( \operatorname{clip}\left(k_i,\ k_g^{\text{lo}},\ k_g^{\text{hi}}\right) - \tilde{k}_g \right),
+\qquad k_i = \log_{10}\left(\text{net weight}_i \text{ in kg}\right)
+$$ {#eq-price-size}
+
+where $\tilde{k}_g$ is the group's median log weight in the previous year.
+The limits $k_g^{\text{lo}}$ and $k_g^{\text{hi}}$ are the 1st and 99th percentiles of those weights, so the adjustment never extrapolates beyond typical shipments.
+The slope $b_g$ is how much the log price changes when the weight grows tenfold: at $-0.3$, a shipment ten times heavier costs about half as much per kilogram.
+
+Each group's slope is estimated from its own lines in the previous year, pulled toward the slope across all products when its weights vary little, and kept between $-1$ and $0$.
+An earlier version used one slope for all products, which wrongly flagged large shipments of bulk goods such as fuel, whose price per kilogram barely changes with size.
+
+### Market shift
+
+Some prices move for everyone.
+Many commodities, such as corn and steel, cost 1.5 to 2 times as much in 2021 as in 2020, and comparing them only with the previous year would flag a whole market as overpriced.
+The market shift is the median gap between this year's prices and their size-adjusted medians:
+
+$$
+s_g = \operatorname{clip}\left( \frac{n_g}{n_g + 50} \cdot \operatorname{median}\left\{ \log_{10} p_i - m_g - a_i \;:\; i \in g,\ \text{year}(i) = t \right\},\ -0.4,\ 0.4 \right)
+$$ {#eq-price-shift}
+
+where $n_g$ is the number of lines scored in the group in year $t$.
+The fraction shrinks the shift for groups with few lines, and the cap limits it to a factor of about 2.5 in either direction.
+This is the only part of the score that uses data from the year being scored.
+A few mispriced lines barely move the median, but if most of a group's lines were mispriced in the same direction, the shift would hide part of the anomaly.
+
+### Score
+
+The score depends on how far a line's price is from the expected price, measured in units of the group's normal spread:
+
+$$
+z_i = \frac{\log_{10} p_i - \left(m_g + a_i + s_g\right)}{\max\left(\sigma_g,\ 0.05\right)},
+\qquad \text{score}_i = \operatorname{clip}\left( \frac{|z_i| - 2}{4},\ 0,\ 1 \right)
+$$ {#eq-price-score}
+
+Here $\sigma_g$ is 1.4826 times the median absolute deviation of the previous year's size-adjusted log prices, a measure of spread that outliers barely affect.
+The floor of 0.05, about 12% in price, stops small differences from being flagged in products with very uniform prices.
+The score is 0 up to $|z| = 2$, 0.5 at $|z| = 4$ and 1 from $|z| = 6$.
+Lines compared at the HS4 level get half the score, because a 4-digit heading mixes unlike products.
+A negative $z$ points to possible under-invoicing and a positive one to possible over-invoicing.
+
+Some lines get no score, which is different from a score of 0: fuel, electricity, shipments under 1 kg, duplicates, likely placeholder weights, exchange-rate outliers, and products without enough history.
