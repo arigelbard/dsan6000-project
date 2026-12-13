@@ -1,5 +1,115 @@
 ## Trade agreement origin {#sec-methods-agreement}
 
-<!-- TODO: the three checks, suspicion, and the duty weight
-Sources: code/scoring/agreement-methodology.md, code/scoring/agreement-scoring.ipynb
--->
+The trade agreement origin signal identifies unusual claims for reduced tariffs.
+It checks whether the origin country belongs to the claimed agreement, whether the goods were shipped from outside the agreement, and whether the import's characteristics fit its declared origin.
+We combine these checks and give greater weight to claims with larger estimated tariff savings.
+We score claims from 2013 to 2025 with an identifiable agreement and a known foreign origin country, excluding Colombian and free-zone origins.
+
+### Agreement membership
+
+The first check compares the declared origin country with the claimed agreement's membership in the month of import.
+We compiled a reference table (`agreement_member_dates.csv`) listing each agreement's member countries and the months when their membership began or ended.
+The table also records transition periods allowed in the scoring rules.
+The membership measure, $c_{1,i}$, follows @tbl-agreement-membership.
+
+| Origin country's status | $c_{1,i}$ |
+|:--|--:|
+| Member in the month of import | 0 |
+| Within a designated transition period | 0.2 |
+| Within the three-month allowance before entry or after membership or a transition period ends | 0.3 |
+| Outside the agreement and these allowances | 1 |
+
+: Values assigned by the agreement membership check. {#tbl-agreement-membership}
+
+The transition category covers UK claims under the EU agreement code and Venezuelan claims under the Andean Community code during the periods recorded in the reference table.
+The lower values allow for changes in agreement codes and timing differences between dispatch and import.
+
+### Shipping path
+
+The second check identifies imports shipped from outside the claimed agreement when the origin country's membership measure is below 1.
+It uses the same membership and transition rules to classify the shipped-from country.
+We reduce its contribution for established distribution routes through non-member countries.
+
+For each import month, we count the previous 12 months of claims under the same agreement from the same origin country.
+A path is considered common when at least 5% of those claims used the declared shipped-from country and there are at least 20 claims in the comparison group.
+The shipping-path measure is
+
+$$
+c_{2,i} =
+\begin{cases}
+0.5 & \text{if } c_{1,i}<1 \text{ and shipped from outside via a common path}, \\
+1 & \text{if } c_{1,i}<1 \text{ and shipped from outside via any other path}, \\
+0 & \text{otherwise}.
+\end{cases}
+$$ {#eq-agreement-path}
+
+For example, this gives less weight to goods from a landlocked member country routinely arriving through a non-member country's ports.
+Colombia and Colombian free zones are not classified as outside, and an unknown shipped-from country does not trigger this check.
+The seller country does not contribute to the check.
+
+### Origin country model
+
+The third check estimates how well an import's characteristics fit its declared origin country.
+We fit a multinomial logistic regression in Spark MLlib using HS4 product heading, customs office, transport mode, vessel flag, the product chapter–customs office interaction, and log-transformed CIF value and net weight.
+The model excludes the shipped-from country, seller country, and agreement code.
+
+Each year's model is trained on a random sample of approximately 1.5 million foreign-origin import lines from the previous three calendar years, including imports with and without agreement claims.
+Three years of history helps capture occasional imports, such as grain or fleets of vehicles.
+For 2013 and 2014, we use the available one and two years of history.
+
+The model represents the 40 most frequent origin countries separately and groups the remainder into an “other” category.
+Let $p_i$ be the model probability assigned to the declared origin's category and $\pi_i$ be that category's share of training imports.
+The origin anomaly measure compares these two quantities,
+
+$$
+a_i = \max\!\left(0,\ \ln\!\left(\frac{\pi_i}{\max(p_i,10^{-9})}\right)\right).
+$$ {#eq-agreement-origin-anomaly}
+
+This adjustment prevents low probabilities from raising the measure simply because an origin supplies few imports.
+For example, a country with a 2% training share and a 2% model probability receives an anomaly value of zero.
+If its model probability falls to 0.2%, the value rises to $\ln(10)$, or about 2.3.
+Countries in “other” use the probability and training share of that group.
+
+We convert the anomaly measure to the third check's 0–1 scale,
+
+$$
+c_{3,i} = \min\!\left(1,\ \max\!\left(0,\ \frac{a_i-1}{2}\right)\right).
+$$ {#eq-agreement-origin-check}
+
+An anomaly value of 1 or less receives 0, a value of 2 receives 0.5, and a value of 3 or more receives 1.
+
+### Combined measure
+
+We combine the three checks so that either one strong indication or several weaker indications can raise the result,
+
+$$
+A_i = 1-(1-c_{1,i})(1-c_{2,i})(1-c_{3,i}).
+$$ {#eq-agreement-combined}
+
+For example, two checks of 0.5 and one of 0 produce a combined measure of 0.75.
+If any check reaches 1, the combined measure also reaches 1.
+
+### Tariff savings and final score
+
+We weight the combined measure by the claim's estimated tariff saving.
+The comparison rate is the median tariff rate paid on imports of the same HS6 product without an agreement claim during the previous 12 months.
+We use foreign-origin imports with recorded rates between 0% and 100%.
+If fewer than 20 import lines are available at HS6, we try HS4 and then HS2.
+If none reaches 20 lines, we use the most detailed group with an available rate.
+
+Let $r_i^{\text{usual}}$ be this comparison rate and $r_i^{\text{paid}}$ the rate paid, both expressed as percentages.
+The estimated saving in percentage points, $d_i$, determines the weight $w_i$ and final score,
+
+$$
+d_i = \max\!\left(0,\ r_i^{\text{usual}}-r_i^{\text{paid}}\right),
+\qquad w_i = \min\!\left(1,\ \frac{d_i}{10}\right),
+\qquad \text{score}_i = A_i w_i.
+$$ {#eq-agreement-score}
+
+A saving of 5 percentage points gives half weight, while a saving of 10 or more gives full weight.
+Claims with no estimated saving receive a score of 0.
+When no comparison rate is available, we assign a weight of 0.5.
+Because the comparison uses observed payments, it estimates the usual tariff rather than reproducing the statutory tariff schedule.
+
+The check values, allowances, and scoring cutoffs are author choices held fixed across years.
+We flag imports scoring at least 0.5 for review and retain the three check values to show what contributed to each result.
