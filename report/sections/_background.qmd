@@ -1,9 +1,44 @@
 # Background {#sec-background}
 
-<!-- TODO
-- The fraud pattern behind each signal: hub laundering, third-party invoicing, false origin,
-  under- and over-invoicing, front companies
-- Guidance from FATF, the World Customs Organization and the EU anti-fraud office
-- Related work on customs risk scoring. Add each source to references.bib
-Sources: "What it looks for" in code/scoring/routing-methodology.md and agreement-methodology.md
--->
+## Customs fraud and trade-based money laundering
+
+Every import declaration states what the goods are, where they were made, where they came from, who sold them and what they are worth. Customs administrations rely on these statements to collect duties, apply trade agreements and enforce trade rules, but they can physically inspect only a small share of shipments. As such, false statements on a declaration are easy to make and rarely checked, meaning that fraud can exploit this gap.
+
+There are two kinds of motives that can drive false declarations. The first is duty evasion, since declaring a lower value, a different product, or a different origin reduces the tariff owed. Economists have measured this motive from trade data alone. @bhagwati_underinvoicing_1964 compared Turkey's recorded imports with what its trading partners reported exporting to it, and attributed the remaining gap to under-invoiced imports. @fisman_tax_2004 showed that the gap between what Hong Kong reports exporting to China and what China reports importing grows with the tariff rate, consistent with evasion. Using the same kind of gap in Germany's trade with Eastern Europe, @javorcik_differentiated_2008 found that it grows faster with the tariff for differentiated products, whose prices are harder for customs to verify, and that the evasion works through misreported prices rather than quantities. Like these studies, this project uses trade records alone, without inspection results, as evidence.
+
+The second is moving money. Trade-based money laundering (TBML) disguises the transfer of value through trade transactions, for example by paying more or less than goods are worth, or by invoicing them through a third party [@fatf2006tbml; @fatf2020tbml]. Colombia has a long history with this motive. The Black Market Peso Exchange, which converted drug proceeds in the United States into pesos through imported goods, is one of the cases the Financial Action Task Force (FATF) used to define the problem [@fatf2006tbml].
+
+## The fraud patterns behind the four signals
+
+Customs and financial-crime guidance describes a small number of recurring patterns [@fatf2021indicators; @wco2011risk].
+Each of our four signals targets one or two of them (@tbl-fraud-patterns).
+
+| Pattern | What it looks like on a declaration | Signal |
+|:--|:--|:--|
+| Under- and over-invoicing | A declared price far below or above what the same product normally costs | Price anomaly (@sec-methods-price) |
+| Hub laundering and transshipment | Goods pass through a free-trade hub or a third country, often with a seller in another hub | Routing mismatch (@sec-methods-routing) |
+| Third-party invoicing | The goods move normally, but the invoice comes from a country that neither made nor shipped them, often an offshore centre | Routing mismatch |
+| False origin | Goods from a country without a trade agreement are declared as made in a member country to claim a lower tariff | Trade agreement origin (@sec-methods-agreement) |
+| Front companies | An importer brings in goods that don't fit its business, because the business is a cover | City–product mismatch (@sec-methods-city-product) |
+
+: Fraud patterns described in customs and anti-money-laundering guidance, and the signal in this project that targets each one. {#tbl-fraud-patterns}
+
+First is mis-invoicing, the oldest and best-studied pattern. Comparing each transaction's unit price with the normal range for the same product is a standard way to detect it [@zdanowicz_trade-based_2009]. The difficulty is defining "normal". Prices vary with shipment size, product detail and market movements, so a naive comparison flags honest bulk shipments as cheap.
+
+Next, routing patterns matter because the countries on a declaration are partly independent of each other. Goods can be made in one country, shipped from a second and invoiced from a third, and most such routes are legitimate (distributors, regional warehouses, parent companies). Some routes are warning signs, though. FATF's risk indicators include shipments routed through several jurisdictions without economic or commercial justification, and payments for imports made by an entity other than the consignee with no clear economic reason [@fatf2021indicators]. Colombia publishes its own list of non-cooperative, low- and no-tax jurisdictions, set in 2014 and replaced from January 2025 [@colombia2014decreto1966; @colombia2024decreto1496]. Our routing signal uses the version in force at the time to mark invoicing through offshore centres.
+
+Third, false origin fraud abuses preferential trade agreements. A product made in a member country can enter at a reduced or zero tariff, so relabelling goods from a non-member as a member's saves the duty difference. Because the paperwork is designed to look consistent, the declared origin alone rarely reveals the fraud; the shipment's other features have to be checked against what that origin normally sends.
+
+Finally, front companies are businesses that exist to move goods or money under a legitimate-looking name. A standard red flag is a transaction that is inconsistent with the importer's line of business [@fatf2021indicators]. Our data doesn't have the importer's sector for most lines, so the city–product signal uses the importer's city as a proxy.
+
+## Customs risk management
+
+The World Customs Organization recommends that customs administrations select shipments for inspection by risk rather than at random or exhaustively [@wco2011risk]. In practice this means using rules and profiles, which are combinations of origin, product, importer and route that analysts have learned to associate with fraud. 
+
+While these methods are convenient and easy to explain, they are written from past cases and can miss new schemes. Data-mining approaches score every declaration statistically instead [@laporte_risk_2011]. @mikuriya_if_2020 argue that customs administrations hold large amounts of underused data, and that algorithms can support, but not replace, officers' judgement. Recent work trains supervised models on past inspection results. For example, @kim_date_2020 combine tree-based features with neural attention to predict which declarations are fraudulent and how much revenue is at stake, using customs records with inspection outcomes.
+
+One problem with these supervised models, however, is that they need labels, and customs labels are both scarce and biased. Only inspected shipments have an outcome, and inspections follow the existing risk rules, so a model trained on them learns to find what officers already look for.
+
+## Where this project fits
+
+Our data doesn't contain any inspection results or fraud labels, so this project takes an unsupervised approach. Each signal measures how unusual a declaration is relative to comparable earlier declarations, in a way that maps onto one of the fraud patterns above, and each score comes with a plain-language reason. The signals are tested with planted fakes and independent checks instead of labels (@sec-validation), and combined into one score that an analyst can re-weight (@sec-methods-combined). The result is a ranked watchlist of leads for review, not a classifier of fraud. An unusual declaration is worth a look, but most have ordinary explanations.
