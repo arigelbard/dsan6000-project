@@ -1,5 +1,109 @@
 ## Routing mismatch {#sec-methods-routing}
 
-<!-- TODO: the two models, surprise points, context boosts, and the 0-1 score
-Sources: code/scoring/routing-methodology.md, code/scoring/routing-scoring.ipynb
--->
+A routing mismatch is a combination of countries that is unusual given an import's characteristics. This signal measures how unusual an import's physical route and invoicing arrangement are for that kind of import.
+
+Each import declaration identifies the origin country (where the goods were produced), the shipped-from country (where they were dispatched), and the seller country (where the seller is located according to the dataset's purchase-country field). These countries can differ for legitimate reasons, including distribution through trading hubs or invoicing by a parent company. Therefore, this signal compares the declared route with historical import patterns, then adds context that may warrant closer review by an analyst.
+
+We score foreign-route import lines from 2013 to 2025, excluding goods produced in or shipped from Colombia or a Colombian free zone.
+For each scoring year, we fit two multinomial logistic regressions in Spark MLlib on the previous calendar year's eligible imports and apply them to each month of the scoring year.
+Thus, the models use only earlier imports, with 2012 serving as the initial training year.
+
+### Shipped-from country model
+
+The first model estimates how likely the declared shipped-from country is given the import's characteristics.
+Its inputs are origin country, four-digit product heading (HS4), transport type, customs office, importer city, the origin–product chapter interaction, and log-transformed CIF value and net weight.
+
+For import line $i$, let $p_{s,i}$ be the probability assigned to its declared shipped-from outcome.
+The shipped-from anomaly measure is:
+
+$$
+u_{s,i} = -\ln\!\left(\max(p_{s,i},10^{-9})\right).
+$$ {#eq-routing-shipped-surprise}
+
+A lower probability produces a higher anomaly value, indicating a physical route that is unusual for that kind of import.
+The probability floor of $10^{-9}$ prevents infinite values when the model assigns a probability of zero.
+
+The model treats a shipped-from country that matches the origin country as a “same as origin” outcome.
+For example, goods produced in and shipped from Vietnam have the same relationship as goods produced in and shipped from Brazil.
+This lets the model recognize direct imports as a common arrangement even when the origin country trades infrequently.
+
+When the shipped-from country differs from the origin country, the model assigns separate probabilities to the 40 most frequent alternative countries.
+Less frequent countries share an “other” category.
+For a declared country $c$ in that category, we calculate:
+
+$$
+p_{s,i} = P_i(\text{other})\frac{n_c+1}{N_{\text{other}}+250}.
+$$ {#eq-routing-other-probability}
+
+Here, $P_i(\text{other})$ is the probability the model assigns to the “other” category for import line $i$, $n_c$ is the number of training import lines in that category from country $c$, and $N_{\text{other}}$ is the total number of training import lines in the category.
+The constant 250 is the country-count assumption used for smoothing.
+Adding one to each country's count gives even countries absent from the training data a nonzero weight.
+For the same model probability of “other,” this gives more historically common countries within the category a higher probability—and therefore a lower anomaly value—than rarer countries.
+
+Importer city is unavailable in the 2012 training data, so it provides no learned geographic distinction for the 2013 models.
+
+### Seller country model
+
+The second model estimates how likely the declared seller country is using the same import characteristics, plus the shipped-from country.
+Including the shipped-from country allows the model to assess the invoicing arrangement in the context of the physical route.
+Let $p_{p,i}$ be the probability assigned to line $i$'s declared seller outcome, conditional on those inputs.
+The seller-country anomaly measure is:
+
+$$
+u_{p,i} = -\ln\!\left(\max(p_{p,i},10^{-9})\right).
+$$ {#eq-routing-seller-surprise}
+
+Higher values indicate that the seller country is unusual for imports with those characteristics and that shipped-from country.
+The model distinguishes a seller country that matches the origin country, one that matches only the shipped-from country, and one that matches neither.
+If all three countries match, the outcome is “same as origin.”
+For countries matching neither, it uses its own 40 most frequent countries and the same calculation in @eq-routing-other-probability, using the seller model's probability of “other” and its own seller-country counts to obtain $p_{p,i}$.
+
+### Combined route anomaly
+
+We add the two components to measure how unusual the physical route and invoicing arrangement are together:
+
+$$
+u_i = u_{s,i} + u_{p,i}.
+$$ {#eq-routing-surprise}
+
+Adding negative log probabilities combines evidence from both models: a import can receive a high combined anomaly value because of its shipped-from country, its seller country, or both.
+We retain each component so an analyst can see which part of the route contributed to the score.
+
+### Context adjustments
+
+The combined route anomaly measures unusualnes, while the context adjustments give additional weight to selected patterns that may warrant review.
+Each applicable condition in @tbl-routing-context adds points to the combined anomaly measure, and $b_i$ denotes their sum.
+
+| Context | Condition | Points |
+|:--|:--|--:|
+| Invoicing-risk jurisdiction^\*^ | Seller country is on the project's risk list and differs from both the origin country and the shipped-from country. | 3 |
+| Possible origin disguise^†^ | Origin country is not China, but the shipped-from country or seller country is China, for HS chapters 50–64 or 72–73. | 2 |
+| Contraband-prone product^‡^ | HS chapters 22, 24, or 50–64, or headings 8471, 8517, 8518, or 8528. | 1 |
+| Border crossing^§^ | Cleared at one of the eight designated border customs offices. | 1 |
+
+: Context adjustments added to the combined route anomaly. {#tbl-routing-context}
+
+**Notes.** The sources below inform the indicators, and the point weights (3, 2, 1, and 1) are author choices, not weights prescribed by those sources or estimated from confirmed fraud cases.
+
+\* **Jurisdiction list:** Colombia's Decreto 1966 de 2014, as amended by Decreto 2095 de 2014, supplies the list used through 2024; Decreto 1496 de 2024 supplies its replacement from January 2025 [@colombia2014decreto1966; @colombia2024decreto1496].
+The project applies the 2014 list retrospectively to earlier years, excludes Hong Kong and Panama, and adds the British Virgin Islands, Cayman Islands, and Bermuda throughout, based on the top three jurisdictions in the 2021 Corporate Tax Haven Index [@tjn2021cthi].
+
+† **Origin disguise:** FATF/Egmont identifies misleading trade documents and routing without commercial justification as risk indicators [@fatf2021indicators].
+The specific China-related condition and HS chapter coverage are chosen by the authors in accordance with screening rules documented in the routing methodology. However, the guidance does not prescribe this specific country–product combination.
+
+‡ **Product selection:** The routing EDA documents elevated indirect routing for apparel, footwear, electronics, and beverages.
+The exact HS selection in this table is defined in the scoring notebook. The adjustment is based on those routing patterns, though it does not establish that the imports involve contraband.
+
+§ **Office selection:** Office names and codes come from DIAN's import declaration instructions, Table 1 [@dian2012importinstructions, p. 58].
+The project selects Arauca, Ipiales, Leticia, Maicao, Puerto Carreño, Inírida, Puerto Asís, and Cúcuta as border offices.
+
+### Score
+
+We convert the combined anomaly measure plus context points to a score between 0 and 1:
+
+$$
+\text{score}_i = \min\!\left(1,\ \max\!\left(0,\ \frac{u_i+b_i-4}{12}\right)\right).
+$$ {#eq-routing-score}
+
+An adjusted anomaly value of 4 or less receives a score of 0, a value of 10 receives 0.5, and a value of 16 or more receives 1.
+Lower positive scores indicate weaker anomalies and we only flag imports scoring at least 0.5 for review by default (though this can be adjusted in the dashboard). Each year uses the same cutoffs and context weights. Excluded imports do not receive a score.
