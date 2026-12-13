@@ -1,7 +1,60 @@
 # Data dictionary {.appendix .unnumbered}
 
-<!-- TODO: the main columns. Source: code/cleaning/DATA_DICTIONARY.md -->
+Every table has a primary key based on `line_id`, a permanent ID for each import line.
+@tbl-app-tables lists the main tables, and @tbl-app-columns the columns the signals use most.
+The full dictionary, with every column, is [in the project repository](https://github.com/arigelbard/dsan6000-project/blob/main/code/cleaning/DATA_DICTIONARY.md).
+
+| Table | Rows | What it holds |
+|:--|--:|:--|
+| `fact_imports` | 45,341,304 | All cleaned import lines, 2012–2025 |
+| `routing_scores` | 41,591,049 | Routing score for lines on foreign routes |
+| `agreement_scores` | 6,162,838 | Trade agreement score for foreign goods that claim an agreement |
+| `price_scores` | 36,297,576 | Price score for shipments of 1 kg or more |
+| `city_product_scores` | 45,269,057 | City–product score |
+| `combined_scores` | 42,434,931 | All four scores and the combined score |
+
+: Main tables. Scores start in 2013, because 2012 is used only as history. The price and city–product tables also list lines that have no score. {#tbl-app-tables}
+
+| Column | Meaning |
+|:--|:--|
+| `year`, `month` | Year and month of the source file |
+| `tariff_line` | 10-digit product code; its first 2, 4 and 6 digits are the `hs2`, `hs4` and `hs6` codes |
+| `origin_country_iso3` | Country where the goods were made |
+| `shipped_from_country_iso3` | Country the goods were shipped from |
+| `purchase_country_iso3` | Country of the seller |
+| `transport_mode` | How the goods arrived, such as sea, air or road |
+| `customs_office` | Customs office that handled the import |
+| `importer_city_code` | Importer's city, from 2013 |
+| `cif_usd` | Value including insurance and freight, in US dollars |
+| `net_weight_kg` | Weight without packaging |
+| `unit_value_usd_kg` | Price per kilogram: `cif_usd` divided by `net_weight_kg` |
+| `trade_agreement` | Trade agreement claimed, empty if none |
+| `tariff_rate_pct`, `tariff_duties_cop` | Tariff rate, and duties in Colombian pesos |
+| `dq_warnings` | Data quality warnings on the line |
+| `score`, `reason` | In each signal's table: the score from 0 to 1, and a plain-language explanation |
+| `combined_score`, `reasons` | In the combined table: the combined score, and the reasons from each signal |
+
+: Main columns. {#tbl-app-columns}
 
 # Cluster setup {.appendix .unnumbered}
 
-<!-- TODO. Source: outputs/aws-spark-cluster-setup.md -->
+Scoring ran on standalone Spark clusters that we built on Amazon EC2.
+@tbl-app-cluster shows the setup used for the routing, trade agreement and combined scores.
+
+| Part | Setup |
+|:--|:--|
+| Main machine | One `t3.large` (2 cores, 8 GB), running the Spark master and the notebook |
+| Workers | Two `t3.large` machines, 4 cores in total |
+| Software | Spark 4.1.4 and Java 21 on Ubuntu |
+| Storage | Amazon S3, read and written directly by every machine |
+| Access | An IAM role on each machine, so no keys are stored in the code |
+
+: Spark cluster for the routing, trade agreement and combined scores. {#tbl-app-cluster}
+
+The city–product score used a similar cluster with three to four workers and Spark 4.3.0.
+
+Three things mattered most in getting the clusters to work:
+
+- **Matching versions:** Spark has to be the same version on every machine and in the notebook.
+- **Memory:** a worker needs some memory left for the operating system, so Spark could use only part of the 8 GB. Jobs that asked for too much were stopped.
+- **Open network:** the machines had to be allowed to reach each other on every port, because Spark uses many of them.
