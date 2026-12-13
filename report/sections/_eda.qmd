@@ -14,6 +14,53 @@
 
 <!-- TODO. Source: code/eda/price-anomaly-eda.ipynb, "Summary" -->
 
-## Products by city
+## Products by city {#sec-eda-city-product}
 
-<!-- TODO. Source: code/eda/sector-product-eda-combined.ipynb, "Summary" -->
+The front-company signal was first planned around the importer's economic sector, but the sector code is filled in for only 11 months (seven in 2012 and one each in 2014, 2015, 2020 and 2023), and importer tax IDs, which would allow a firm-level version, end in November 2022. We therefore instead tested the importer's location as a proxy, using city and department codes. Unlike the sector code, the city is recorded reliably from 2013 on, and it matches the importer's department in nearly every row. One problem is that imports are concentrated in a few places. Bogotá alone accounts for more than half of all rows and imports about 97% of HS4 products, so for the largest cities almost no product looks out of place, a problem the rules below run into.
+
+To turn location into a signal, we created four rules for when a product is rare in a place. Each rule scored a year against the previous year's imports. The share rule, flags a product that made up under 0.1% of the place's imports. The never-imported rule, flags a product the place did not import at all. The under-a-tenth rule, flags a product the place imported at under a tenth of the national rate. Finally, the fourth rule flags a product that made up under 0.1% of national imports. It ignores location entirely and serves as a control, since a location rule is only worth keeping if it beats it. Products new to the HS classification were left out, because they would look new everywhere.
+
+With no confirmed fraud cases to check against, we compared the rules with the two closest references the data allows, the importer's own past imports and the importer's sector (@tbl-eda-cp-rules). The firm-level reference, available from 2014 to 2022, flags a row when an established importer brings in a product it did not import the year before. The sector reference, available only in the 2012 months with sector codes, flags a product that a sector imports at under a tenth of the national rate. Since 2012 has no city codes, the location rules were computed by department for this check. The share rule did poorly against both. It flagged about 15% of rows, mostly ordinary products in Bogotá, which is the concentration problem above, and it did little better than the control. The other two rules were far more selective, flagging under 0.5% of rows, and agreed with both references much more often than chance, while the control agreed with the sector reference less often than chance. Some of the never-imported rule's agreement with the firm reference is built in, though, because a product nobody in a city imported is usually also new to each firm there.
+
+| Rule | Rows flagged | Lift, firm reference | Lift, sector reference (non-trade) | Lift, sector reference (wholesale and retail) |
+|:--|--:|--:|--:|--:|
+| Under 0.1% of the city's imports | 14.6% | 2.7 | 0.44 | 0.93 |
+| Not imported by the city | 0.2% | 18.1 | | |
+| Under a tenth of the national rate | 0.4% | 11.9 | 15.0 | 8.8 |
+| Under 0.1% of national imports (control) | 18.2% | 2.1 | 0.24 | 0.70 |
+
+: Location rules compared with a firm-level reference (city level, 2014–2022, rows from established importers) and a sector reference (department level, 2012). Lift is how many times more often a rule and the reference flag the same row than they would by chance, so 1 means no relationship. The never-imported rule was not compared with the sector reference. {#tbl-eda-cp-rules}
+
+So the location proxy does carry real signal, but the flags have two weaknesses. The first is that they depend heavily on city size (@fig-eda-cp-size). The never-imported rule flagged rows about 180 times as often in cities with 1,000 to 10,000 rows as in the largest, because a small city imports few products and almost anything looks absent there. The second is that they are narrow. The two rules caught only about 4% to 5% of firm-level flags, and they missed unusual imports in the major hubs, which import nearly everything. These weaknesses shaped the score in @sec-methods-city-product. It keeps the under-a-tenth rule as its reference point but replaces the yes-or-no flags with a continuous measure that discounts gaps where few imports were expected, and it uses the city for the whole period.
+
+```{python}
+#| label: fig-eda-cp-size
+#| fig-cap: "Share of rows flagged by each location rule, by the city's number of import rows in the previous year (city level, 2014–2025, log scale). Cities under 1,000 rows were not scored. Source is code/eda/sector-product-eda-combined.ipynb, section 16."
+#| echo: false
+import matplotlib.pyplot as plt
+
+sizes = ["Under 1k", "1k–10k", "10k–100k", "100k+"]
+rates = {  # share of rows flagged, from the notebook's section 16 table
+    "Under 0.1% of the city's imports": ([23.687, 11.554, 11.633, 16.566], "#257de0"),
+    "Under a tenth of the national rate": ([25.107, 5.123, 1.453, 0.123], "#f47230"),
+    "Not imported by the city": ([23.648, 4.363, 0.606, 0.024], "#00b894"),
+}
+fig, ax = plt.subplots(figsize=(7, 3.6))
+x = range(len(sizes))
+for name, (vals, color) in rates.items():
+    ax.plot(x, vals, color=color, linewidth=2, marker="o", markersize=7,
+            markeredgecolor="white", markeredgewidth=1.5, label=name)
+ax.set_yscale("log")
+ax.set_yticks([0.01, 0.1, 1, 10, 100], ["0.01%", "0.1%", "1%", "10%", "100%"])
+ax.set_xticks(list(x), sizes)
+ax.set_xlabel("City's import rows in the previous year")
+ax.set_ylabel("Rows flagged")
+ax.grid(axis="y", color="#e5e5e5", linewidth=0.8)
+for side in ["top", "right", "left"]:
+    ax.spines[side].set_visible(False)
+ax.tick_params(which="both", length=0)
+ax.legend(frameon=False, loc="lower left", fontsize=9)
+plt.tight_layout()
+plt.show()
+```
+
