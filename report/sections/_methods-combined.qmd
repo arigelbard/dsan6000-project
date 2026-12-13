@@ -1,9 +1,50 @@
 ## Combined score {#sec-methods-combined}
 
-<!-- TODO: the formula below, why routing and trade agreement can count as one, and the weights
-Source: code/scoring/combined-scoring.ipynb
--->
+We join the four signal scores by import line and combine them into one score for the watchlist.
+The calculation allows several moderate anomalies to raise an import above the review cutoff, while accounting for overlap between the routing and trade agreement signals.
+
+### Routing and trade agreement overlap
+
+An import shipped from outside its claimed agreement can raise both the routing score and the trade agreement score.
+For example, goods declared as Bolivian but shipped from Argentina may have an unusual route and trigger the agreement's shipping-path check.
+To avoid adding both scores for this shared feature, we keep the higher score whenever that check is positive and a routing score is available.
+Otherwise, we combine the two scores so that each can contribute.
+
+Let $r_i$ and $t_i$ be the routing and trade agreement scores for import line $i$.
+Their combined contribution is
 
 $$
-\text{combined} = 1 - (1 - \text{route and deal})\,(1 - \text{price})\,(1 - 0.55 \times \text{city-product})
+d_i =
+\begin{cases}
+\max(r_i,t_i) & \text{if the shipping-path check is positive and routing is scored}, \\
+1-(1-r_i)(1-t_i) & \text{otherwise}.
+\end{cases}
+$$ {#eq-combined-route-agreement}
+
+For example, routing and trade agreement scores of 0.7 and 0.6 contribute 0.7 when the overlap rule applies, rather than 0.88.
+The rule applies to the full trade agreement score, including any contribution from its other checks.
+
+### Signal weights
+
+Routing, trade agreement, and price retain their full scores.
+We multiply the city–product score by 0.55 to give less weight to location alone, which serves as a proxy for the importer's business activity.
+With this weight, the city–product score must reach approximately 0.91 to cross the 0.5 review cutoff on its own.
+Lower values can still contribute alongside the other signals.
+These default weights are author choices, and analysts can adjust them in the dashboard.
+
+### Final score
+
+Let $p_i$ be the price score and $c_i$ the city–product score.
+Using the default weights, the final score is
+
+$$
+\text{combined}_i = 1-(1-d_i)(1-p_i)(1-0.55c_i).
 $$ {#eq-combined}
+
+The result stays between 0 and 1 and is never lower than the largest weighted signal score.
+For example, a routing contribution of 0.4 and a price score of 0.4 produce $1-(0.6)(0.6)=0.64$ when the other contributions are zero.
+Neither signal reaches the review cutoff alone, but together they do.
+
+Missing signal scores contribute zero to these calculations, while remaining marked as unscored in the output.
+If none of the four signals can score an import, its combined score also remains unscored.
+We flag imports with a combined score of at least 0.5 and retain the individual scores and explanations so an analyst can see what raised each flag.
