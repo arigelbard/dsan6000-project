@@ -2,7 +2,7 @@
 
 ## Source data
 
-We use Colombia's import declarations from January 2012 to December 2025, collected by the customs agency (DIAN) and published by the statistics office (DANE) [@dane_impo_2012_2024; @dane_impo_2025].
+We use Colombia's import declarations from January 2012 to December 2025, collected by the customs agency (DIAN) and published by the national statistics office [@dane_impo_2012_2024; @dane_impo_2025].
 The raw data is 168 monthly CSV files, about 10 GB in total.
 Each row is one line of a declaration, covering one product in one shipment, and there are 45.3 million of them, worth USD 811 billion.
 
