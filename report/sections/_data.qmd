@@ -2,23 +2,70 @@
 
 ## Source data
 
-<!-- TODO
-- DANE import microdata, January 2012 to December 2025; one row per declaration line
-- Main fields, and what changes over time (country codes, importer names end in November 2022)
-Sources: README.md, code/cleaning/DATA_DICTIONARY.md
--->
+We use Colombia's import declarations from January 2012 to December 2025, collected by the customs agency (DIAN) and published by the national statistics office [@dane_impo_2012_2024; @dane_impo_2025].
+The raw data is 168 monthly CSV files, about 10 GB in total.
+Each row is one line of a declaration, covering one product in one shipment, and there are 45.3 million of them, worth USD 811 billion.
+
+A line records the product's 10-digit tariff code, the countries of origin, shipment and purchase, the value, weight and duties, any trade agreement claimed, and the importer's city.
+
+Three changes over time limit what can be compared:
+
+- **Importer names and tax IDs** stop after November 2022, so no signal relies on them.
+- **Importer cities** are missing for all of 2012.
+- **Country codes** switch from DIAN's own list to international codes in January 2025, so we translated both to one standard.
 
 ## Cleaning
 
-<!-- TODO
-- Repairs, warnings, quarantined rows, and which signals can use each row
-Sources: code/cleaning/data-cleaning.ipynb, code/cleaning/signal-cleaning.ipynb, code/lookups/README.md
--->
+A line is removed only if none of the four signals can use it, because a value that breaks one signal may not matter to another.
+Only 32 lines were removed, all malformed or blank.
+Everything else was repaired or kept with a warning.
+
+The main repairs were:
+
+- **Product codes in August 2024:** codes that had lost their leading zero were restored.
+- **Duties in February 2023:** the column held other numbers, so we rebuilt it from total taxes minus VAT.
+- **City codes:** codes with missing zeros were rebuilt using the importer's department.
+
+The most common warning marks 12.7 million lines (28%) whose net weight is exactly 90% of the gross weight, which suggests an estimate.
+After cleaning, the declared duties matched the tariff rate times the value on at least 98.6% of lines in every month.
+
+Each signal then uses the lines that have the fields it needs (@tbl-signal-lines).
+
+| Signal | Usable lines | Share of all lines | Main reason a line is left out |
+|:--|--:|--:|:--|
+| Routing mismatch | 45.3 million | 100% | Unknown country |
+| Trade agreement origin | 6.6 million | 14.5% | No agreement claimed, so nothing to check |
+| Price anomaly | 38.9 million | 85.7% | Under 1 kg |
+| City–product mismatch | 42.3 million | 93.3% | No importer city |
+
+: Import lines each signal can use, 2012–2025. {#tbl-signal-lines}
+
+The trade agreement share is low because most imports don't claim an agreement; 99.8% of the lines that do can be used.
 
 ## Architecture
 
-<!-- TODO
-- S3, Spark on EC2, Parquet partitioned by year and month, then the Streamlit dashboard
-- Run times and cluster size. A pipeline diagram would fit here
-Sources: "Pipeline and schema.html", outputs/aws-spark-cluster-setup.md, outputs/agreement-scoring-notes.md
--->
+The pipeline runs in Apache Spark on AWS (@fig-pipeline).
+
+```{mermaid}
+%%| label: fig-pipeline
+%%| fig-cap: "The data pipeline. Every table is stored in Amazon S3 as Parquet."
+flowchart LR
+  A[Monthly CSV files] --> B[Shared cleaning]
+  B --> C[Cleaned table<br>45.3M lines]
+  C --> D1[Routing] & D2[Trade agreement] & D3[Price] & D4[City–product]
+  D1 & D2 & D3 & D4 --> E[Combined score]
+  E --> F[Dashboard]
+```
+
+Cleaning handles one month at a time, so a new month can be added without reprocessing the rest.
+It took 109 minutes on a single two-core machine.
+
+Tables are stored as Parquet files split by year and month, so a job reads only the periods it needs and a rerun replaces only its own months.
+Every line has a permanent ID that links the cleaned data, the four signal scores and the combined score.
+
+Scoring was heavier, so we ran it on a Spark cluster of one main machine and two to four workers.
+Routing took 3 hours 40 minutes for 2013–2025, because it trains models for every year.
+The combined score took 18 minutes.
+
+The dashboard doesn't use Spark.
+It reads a small extract, holding the roughly 7% of lines that could be flagged.
