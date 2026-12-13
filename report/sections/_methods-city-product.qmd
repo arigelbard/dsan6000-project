@@ -29,8 +29,7 @@ This makes the score easy to read. It is the share of the expected imports of th
 
 : How the smoothed lift maps to the city–product score. {#tbl-cp-scale}
 
-The prior $a$ is meant to fix the small-city problem. When $E$ is large and $n$ is near zero, the product is missing from a place that should have it, and the score is close to 1. When $E$ is small, either because the city is small or because the product is rare everywhere, adding $a$ to both counts pulls the lift toward 1 and the score toward 0, because a gap there is weak evidence. A city that never imported a product scores $1 - a/(E + a)$, so the never-imported rule from the exploratory analysis becomes the top of a continuous scale, ordered by how many imports were expected. 
-<!-- @sec-validation tests how much the results depend on $a$ and on the length of the window. -->
+The prior $a$ is meant to fix the small-city problem. When $E$ is large and $n$ is near zero, the product is missing from a place that should have it, and the score is close to 1. When $E$ is small, either because the city is small or because the product is rare everywhere, adding $a$ to both counts pulls the lift toward 1 and the score toward 0, because a gap there is weak evidence. A city that never imported a product scores $1 - a/(E + a)$, so the never-imported rule from the exploratory analysis becomes the top of a continuous scale, ordered by how many imports were expected. @sec-validation tests how much the results depend on $a$ and on the length of the window.
 
 ### Where a line can't be scored
 
