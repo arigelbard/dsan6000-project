@@ -12,7 +12,24 @@
 
 ## Prices
 
-<!-- TODO. Source: code/eda/price-anomaly-eda.ipynb, "Summary" -->
+We explored 2012–2025 with a simpler version of the score, which compared each line's price per kilogram with the product's median price in the previous year.
+Four findings shaped the final method.
+
+**Prices vary enormously.**
+In 2025, the middle 98% of lines ranged from USD 0.31 to USD 1,767 per kilogram, so we work with the logarithm of price.
+
+**Narrow product codes work best, but not every code has enough data.**
+Lines compared within a 4-digit heading were flagged 3.2% of the time, against 1.2% at the 10-digit level, because a heading mixes unlike goods.
+Small groups were also unreliable: those with 50 to 499 lines had 4.6% of them flagged, against 0.45% for groups of 50,000 or more.
+The score therefore uses the most specific code with at least 500 lines.
+
+**Price per kilogram falls with shipment size.**
+In every year, a shipment ten times heavier cost about half as much per kilogram.
+Without an adjustment, large shipments looked cheap and small ones expensive (see @tbl-price-size).
+
+**Whole markets move.**
+In 2021, when many commodity prices rose, 79% of flags were on the expensive side, compared with 56–73% in other years.
+This is why the final score includes a market shift.
 
 ## Products by city
 
