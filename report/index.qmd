@@ -7,7 +7,16 @@ author:
 date: today
 jupyter: python3
 abstract: |
-  TODO: write this last. Cover the problem, the data, the method, and the main result in about 200 words.
+  Customs agencies can inspect only a small share of imports, and public trade data doesn't say which past shipments turned out to be fraudulent.
+  We test whether import declarations alone can still produce a useful watchlist for Colombia.
+  Using Apache Spark on AWS, we cleaned 45.3 million declaration lines from 2012 to 2025 and built four signals, each aimed at a known fraud pattern: unusual shipping and invoicing routes, doubtful trade agreement claims, abnormal prices, and products that don't fit the importer's city.
+  Each signal scores a line from 0 to 1 by how unusual it is compared with similar imports, and gives a short written reason.
+  The four scores are then combined into one.
+  Of the 42.4 million lines scored from 2013 to 2025, 1.36 million (3.2%) were flagged for a closer look, about a fifth of them only because weaker warnings added up.
+  About 20,000 lines had two or more strong signals, which gives analysts a practical place to start.
+  Tests with planted fakes show that the route, trade agreement and price signals catch some patterns well, but miss many false declarations that are consistent or only moderately mispriced.
+  With no inspection results, we can't measure how many flags are real fraud, so the watchlist is a way to decide what to review first, not proof of wrongdoing.
+  An interactive dashboard lets analysts filter and re-weight the results.
 ---
 
 {{< include sections/_introduction.qmd >}}

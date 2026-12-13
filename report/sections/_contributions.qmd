@@ -1,3 +1,6 @@
 # Team contributions {.unnumbered}
 
-<!-- TODO: one or two sentences per person -->
+<!-- TODO: Fareeza and Ari, add one or two sentences each -->
+
+**Pavlos Baffes** built the price anomaly signal, from the exploratory analysis to the scoring and validation along with the S3 bucket with proper permissions for the data.
+Pavlos also wrote the price, data and pipeline, dashboard, and discussion sections of this report, and the appendix.
