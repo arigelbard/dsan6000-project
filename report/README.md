@@ -1,32 +1,6 @@
 # Report
 
-A Quarto manuscript. `index.qmd` holds the title, authors and abstract, and pulls in one file per section from `sections/`. Each section starts with a hidden TODO note listing what to cover and where the material is. Delete the note once the section is written.
-
-## Who writes what
-
-A suggested split, based on who built each signal. Change it as needed.
-
-| Person | Own signal | Shared sections |
-|---|---|---|
-| Ari | `_methods-city-product.qmd` | `_introduction.qmd`, `_background.qmd`, `_conclusion.qmd` |
-| Fareeza | `_methods-routing.qmd`, `_methods-agreement.qmd` | `_methods-overview.qmd`, `_methods-combined.qmd`, `_results.qmd` |
-| Pavlos | `_methods-price.qmd` | `_data.qmd`, `_dashboard.qmd`, `_discussion.qmd`, `_appendix.qmd` |
-| Everyone | Own part of `_eda.qmd` and `_validation.qmd` | Abstract in `index.qmd` |
-
-## Manuscript structure
-
-The manuscript now groups the existing drafts into Introduction, Data and Methods, Results, Future Work / Next Steps, Data and Code Availability, References, and Appendix.
-Background is nested under Introduction, and exploratory analysis is part of Data and Methods.
-The evaluation summaries in `_validation.qmd` and the dashboard are under Results.
-Detailed evaluation tables and checks are in `_validation-details.qmd` in the appendix.
-Discussion and conclusion are under Future Work / Next Steps.
-
-This reorganization preserves the existing prose. Before finalizing:
-
-- Update the introduction's roadmap to describe the new grouping.
-- Review repetition between the introduction, background, discussion, and conclusion after Results is drafted.
-- Add access instructions for processed data and scoring outputs in `_availability.qmd`.
-- Complete the remaining Results, routing/agreement EDA and evaluation, and abstract drafts.
+A Quarto manuscript. `index.qmd` holds the title, authors and abstract, and pulls in one file per section from `sections/`.
 
 ## Preview
 
@@ -36,7 +10,7 @@ Install [Quarto](https://quarto.org/docs/get-started/), then run this from the p
 uv run quarto preview report
 ```
 
-Without uv, use `quarto preview report` in any Python environment that has `jupyter` and `pandas`. You don't need Spark or AWS.
+Without uv, use `quarto preview report` in any Python environment that has `jupyter`, `pandas` and `matplotlib`. You don't need Spark or AWS.
 
 ## Working together
 

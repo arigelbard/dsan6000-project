@@ -1,3 +1,9 @@
 /.quarto/
 
 **/*.quarto_ipynb
+
+# Temporary files Quarto leaves behind while rendering
+/index.*.ipynb
+/index_files/
+/sections/*_files/
+/sections/*.html
