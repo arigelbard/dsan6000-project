@@ -11,7 +11,7 @@ A suggested split, based on who built each signal. Change it as needed.
 | Ari | `_methods-city-product.qmd` | `_introduction.qmd`, `_background.qmd`, `_conclusion.qmd` |
 | Fareeza | `_methods-routing.qmd`, `_methods-agreement.qmd` | `_methods-overview.qmd`, `_methods-combined.qmd`, `_results.qmd` |
 | Pavlos | `_methods-price.qmd` | `_data.qmd`, `_dashboard.qmd`, `_discussion.qmd`, `_appendix.qmd` |
-| Everyone | Own part of `_eda.qmd` and `_validation.qmd` | `_contributions.qmd`, abstract in `index.qmd` |
+| Everyone | Own part of `_eda.qmd` and `_validation.qmd` | Abstract in `index.qmd` |
 
 ## Manuscript structure
 
@@ -20,7 +20,6 @@ Background is nested under Introduction, and exploratory analysis is part of Dat
 The evaluation summaries in `_validation.qmd` and the dashboard are under Results.
 Detailed evaluation tables and checks are in `_validation-details.qmd` in the appendix.
 Discussion and conclusion are under Future Work / Next Steps.
-`_contributions.qmd` is retained but not included in the manuscript.
 
 This reorganization preserves the existing prose. Before finalizing:
 

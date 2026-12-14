@@ -1,7 +1,7 @@
 ## Dashboard {#sec-dashboard}
 
 The dashboard turns the scores into watchlists that a customs analyst can work through.
-It is a Streamlit app covering January 2013 to December 2025, and it is a tool for deciding what to look at first, not a verdict on any import.
+It is a Streamlit app covering January 2013 to December 2025.
 
 ### Who it is for
 
@@ -44,4 +44,4 @@ The list can also be downloaded as a spreadsheet file.
 
 Importer names are published only until November 2022, so later imports can't be traced to a company in the dashboard.
 "Money at stake" adds the duty saved by doubtful claims to the value missing from underpriced goods.
-It assumes the flags are right, so it is a way to rank cases, not an estimate of fraud.
+Because it assumes the flags are right, it works best as a way to rank cases.
