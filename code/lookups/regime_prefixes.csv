@@ -1,0 +1,22 @@
+prefix,meaning
+C10,Ordinary import with payment of general taxes
+C11,Vehicle import by Colombian diplomats with reduced tariff
+C12,Ordinary import with differential 10% VAT
+C13,Ordinary import without VAT (subject to requirements)
+C15,Import exempt from tariff or VAT
+C16,Import with total or partial exemption from customs taxes
+C17,"Import into special customs zones (San Andrés, Maicao, Urabá, Leticia, ...)"
+C19,Temporary import for inward processing
+C2,Import preceded by entry into a free trade zone
+C3,Import preceded by a temporary import or an exempt import
+C4,Import preceded by an import for processing or assembly
+C5,Import preceded by a temporary import for inward processing
+C60,Re-import subject to taxes
+C66,Re-import under warranty (no taxes)
+C7,Household goods with a single ad-valorem charge
+S10,Short-term temporary import
+S12,Long-term temporary import
+S13,"Temporary import of leased goods, heavy machinery or raw materials under export programs"
+S14,Import for processing or assembly
+S2,Temporary import or processing/assembly preceded by a free trade zone entry
+S3,Long-term temporary import preceded by a short-term one

@@ -1,0 +1,20 @@
+# environments, data, secrets
+.venv/
+data/
+*.parquet
+.env
+references/
+
+# local AGENTS files
+CLAUDE.local.md
+.claude/settings.local.json
+
+# MacOS files
+.DS_Store
+
+# Python caches
+__pycache__/
+
+# Quarto report (rendered output)
+report/_manuscript/
+report/.quarto/
