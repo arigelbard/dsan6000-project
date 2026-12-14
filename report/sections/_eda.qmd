@@ -9,10 +9,36 @@ The most common indirect arrangement was an import whose shipped-from and seller
 All three countries differed in only 7.4% of lines.
 These patterns showed that a difference between countries alone would identify too many imports to be useful.
 
-Indirect routing also varied by product.
-The share of import value shipped from outside the origin country was 45–48% for apparel, 42% for footwear, and 34% for electronics, compared with a median of 12% across the product chapters examined.
+Indirect routing also varied by product (@fig-eda-routing).
+Apparel, footwear, and electronics were shipped from outside their origin country far more often than the typical product, while fabrics and fibers rarely were.
 Entry locations differed as well, with 66% of import value at Maicao shipped from outside the origin country.
 These differences motivated comparisons that account for the product and customs office, rather than treating the same route as equally unusual for every import.
+
+```{python}
+#| label: fig-eda-routing
+#| fig-cap: "Share of import value shipped from outside the origin country, 2012–2025, for the contraband-prone product chapters with at least USD 2 billion in imports. The line marks the median of all 57 chapters of that size."
+#| fig-alt: "Horizontal bar chart. Non-knitted apparel 48.4%, knitted apparel 45.0%, footwear 41.7%, electrical equipment 33.7%, beverages 23.6%, man-made filaments 5.8%, man-made staple fibers 4.6%, knitted fabrics 3.9%, cotton 3.4%. The median chapter is 12.1%."
+import matplotlib.pyplot as plt
+
+# From the table in code/eda/routing-mismatch-eda.ipynb, section 6
+routed = {"Non-knitted apparel (HS62)": 48.4, "Knitted apparel (HS61)": 45.0, "Footwear (HS64)": 41.7,
+          "Electrical equipment (HS85)": 33.7, "Beverages (HS22)": 23.6, "Man-made filaments (HS54)": 5.8,
+          "Man-made staple fibers (HS55)": 4.6, "Knitted fabrics (HS60)": 3.9, "Cotton (HS52)": 3.4}
+median = 12.1
+
+fig, ax = plt.subplots(figsize=(7.5, 3.5))
+ax.barh(list(routed), list(routed.values()), height=0.6, color=TEAL)
+for y, share in enumerate(routed.values()):
+    ax.text(share + 0.5, y, f"{share:.1f}%", va="center", color=INK, fontsize=9.5)
+ax.axvline(median, color=INK, linewidth=1.2)
+ax.text(median, -0.8, f"Median chapter: {median:.1f}%", ha="center", va="bottom", color=MUTED, fontsize=9)
+ax.tick_params(axis="y", labelsize=10, labelcolor=INK)
+ax.set_xlim(0, 53)
+ax.set_ylim(len(routed) - 0.4, -0.7)
+bars_only(ax)
+plt.tight_layout()
+plt.show()
+```
 
 <!-- Sources: code/eda/routing-mismatch-eda.ipynb, sections 4, 6, 8 and 12. Product comparisons cover HS chapters with at least USD 2 billion in imports. -->
 
