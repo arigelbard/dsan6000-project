@@ -1,7 +1,19 @@
 ### Combined score {#sec-methods-combined}
 
-We join the four signal scores by import line and combine them into one score for the watchlist.
+We join the four signal scores by import line and combine them into one score for the watchlist (@fig-combining).
 The calculation allows several moderate anomalies to raise an import above the review cutoff, while accounting for overlap between the routing and trade agreement signals.
+
+```{mermaid}
+%%| label: fig-combining
+%%| fig-cap: "How the four signal scores become one. Routing and trade agreement count as one warning when both react to the same shipping path."
+flowchart LR
+  R[Routing] --> Q[Count once if both react<br>to the same shipping path]
+  T[Trade agreement] --> Q
+  Q --> C[<b>Combined score</b><br>0 to 1]
+  P[Price] ---> C
+  V[City–product] --->|× 0.55| C
+  C -->|0.5 or more| W[Flag for review]
+```
 
 #### Routing and trade agreement overlap
 

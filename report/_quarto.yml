@@ -10,6 +10,13 @@ manuscript:
 
 format:
   html:
+    theme: [cosmo, theme.scss]
+    title-block-banner: true
+    lightbox: true
+    code-links:
+      - text: GitHub Repo
+        icon: github
+        href: https://github.com/arigelbard/dsan6000-project
     toc: true
     toc-depth: 3
     number-sections: true
