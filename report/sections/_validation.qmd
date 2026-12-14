@@ -1,21 +1,64 @@
 ## Signal evaluation {#sec-validation}
 
+To see what the signals can catch, we altered real imports to resemble known fraud patterns and scored them again (@fig-planted).
+Each signal caught the most obvious changes far more often than the subtle ones.
+The city–product signal was tested against other references instead, as described in @sec-validation-city-product.
+
+```{python}
+#| label: fig-planted
+#| fig-cap: "Share of altered imports each signal caught. Routing counts imports ranked in the top 1% by its models, while trade agreement and price count scores of 0.5 or more, so the groups are not directly comparable."
+#| fig-alt: "Bar chart in three groups. Routing, in the top 1%: shipping and invoicing hubs added 80.9%, seller moved to an unrelated country 28.5%, Chinese goods given a Southeast Asian origin 5.2%. Trade agreement, at 0.5 or above: origin outside the agreement 100%, member origin but shipped from and sold by China 100%, all three countries changed to a member 50.9%. Price, at 0.5 or above: cut to a tenth 22.3%, cut to a fifth 10.6%, cut in half 2.4%."
+import matplotlib.pyplot as plt
+import pandas as pd
+
+routes = pd.read_csv("../outputs/routing_typology_planted_test_results.csv").set_index(["method", "score"]).loc[("logistic", "route")]
+claims = pd.read_csv("../outputs/agreement_sample_fakes_results.csv").set_index("fake_type")["caught_0.5"]
+prices = pd.read_csv("../outputs/price_planted_test_results.csv").set_index("level").loc["all"]
+groups = [
+    ("Routing", "ranked in the top 1%", [
+        ("Shipping and invoicing hubs added", routes.hub_laundering_top1),
+        ("Seller moved to an unrelated country", routes.third_party_inv_top1),
+        ("Chinese goods given a Southeast Asian origin", routes.origin_disguise_top1)]),
+    ("Trade agreement", "scored 0.5 or above", [
+        ("Origin outside the agreement", claims["wrong agreement"]),
+        ("Member origin, but shipped and sold from China", claims["lazy relabel"]),
+        ("All three countries changed to a member", claims["relabeled origin"])]),
+    ("Price", "scored 0.5 or above", [
+        ("Price cut to a tenth", prices["x0.1 score>=0.5"]),
+        ("Price cut to a fifth", prices["x0.2 score>=0.5"]),
+        ("Price cut in half", prices["x0.5 score>=0.5"])]),
+]
+
+fig, axes = plt.subplots(3, 1, figsize=(7.5, 4.9), sharex=True)
+for ax, (signal, measure, tests) in zip(axes, groups):
+    names, caught = zip(*tests)
+    ax.barh(names, [c * 100 for c in caught], height=0.6, color=TEAL)
+    for y, c in enumerate(caught):
+        ax.text(c * 100 + 1, y, f"{c:.1%}" if c < 1 else "100%", va="center", color=INK, fontsize=9.5)
+    ax.set_title(signal, loc="left", fontsize=10.5, fontweight="bold", color=INK, pad=5)
+    ax.set_title(measure, loc="right", fontsize=9, color=MUTED, pad=5)
+    ax.tick_params(axis="y", labelsize=10, labelcolor=INK)
+    ax.set_xlim(0, 108)
+    ax.invert_yaxis()
+    bars_only(ax)
+plt.tight_layout(h_pad=1.2)
+plt.show()
+```
+
 ### Routing {#sec-validation-routing}
 
-We tested the routing models by changing selected country fields in January 2020 imports after training on a sample of 2019 data.
-The changes represented imports routed through shipping and invoicing hubs, sellers moved to unrelated invoicing countries, and Chinese goods assigned a Southeast Asian origin.
-Ranking imports by the sum of the two model anomaly measures placed 80.9% of the hub-routing cases, 28.5% of the seller-country changes, and 5.2% of the origin changes in the highest-scoring 1% (@tbl-routing-planted).
-The models were therefore most sensitive to changes affecting both the physical route and invoicing arrangement, while many origin changes remained difficult to distinguish from ordinary trade.
+We trained the routing models on a sample of 2019 data, changed selected country fields in January 2020 imports, and ranked the results by the sum of the two anomaly measures (@tbl-routing-planted).
+The models were most sensitive to changes affecting both the physical route and the invoicing arrangement, while most false origins remained difficult to distinguish from ordinary trade.
 
 These tests informed model development and used country categories that preceded the final “same as origin” and “same as shipped-from” encoding.
 They also excluded the context points, so the reported percentages describe the earlier models' rankings rather than detection at the final score's 0.5 cutoff.
 
 ### Trade agreements {#sec-validation-agreement}
 
-We tested the trade agreement score on three sets of 1,500 altered imports from January–February 2020, alongside 81,062 observed claims.
-All altered imports that claimed an agreement excluding their origin country, or claimed a member origin while retaining China as the shipped-from and seller countries, reached the 0.5 review cutoff.
-When all three country fields were changed to the same agreement member, 50.9% reached the cutoff (@tbl-agreement-planted).
-The origin model could identify about half of these internally consistent claims because their product, customs office, transport, value, and weight still reflected the original imports.
+We altered three sets of 1,500 imports from January–February 2020 and scored them alongside 81,062 observed claims (@tbl-agreement-planted).
+The score caught every claim that broke the agreement's membership or had a shipping path outside it.
+When all three countries named the same agreement member, however, only the origin model could help.
+It still identified about half of these consistent claims, because their product, customs office, transport, value, and weight still reflected the original imports.
 
 For comparison, 1.7% of observed claims reached the cutoff in those months.
 The altered imports were selected to have estimated tariff savings of at least five percentage points, so their detection rates describe claims with a financial incentive.
@@ -25,7 +68,7 @@ The altered imports were selected to have estimated tariff savings of at least f
 We ran five checks on whether the score behaves as intended (see @sec-methods-price for how $z$ and the score are defined).
 
 The score flags only large distortions, and only some of those (@tbl-price-planted).
-A price cut to a tenth is flagged 22% of the time, about 30 times the normal rate, but a halved price only 2.4% of the time.
+A price cut to a tenth is flagged about 30 times as often as an unchanged one, but a halved price is rarely flagged at all.
 The main limit is how much prices normally vary within a product code: a tenfold change is enough to flag a typical line only if the group's spread is 0.25 or less on the log scale.
 Price alone will therefore miss most moderate under-invoicing, but weaker scores still add to warnings from the other signals in the combined score.
 

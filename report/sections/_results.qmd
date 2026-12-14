@@ -27,17 +27,89 @@ These routes illustrate how the signal identifies unusual invoicing arrangements
 
 ### Trade agreement origin {#sec-results-agreement}
 
-Canada and Northern Triangle claims had flag rates of 13.1% and 12.9%, compared with 1.3% for the EU and 1.5% for the US.
-However, the largest estimated tariff savings among flagged claims came from the Andean Community, at USD 463 million of the USD 1.05 billion total, despite a flag rate of 2.3%.
+The agreements flagged most often were not the ones with the most money involved (@fig-agreement-results).
+Claims under the Canada and Northern Triangle agreements had some of the highest flag rates, while the Andean Community accounted for USD 463 million of the USD 1.05 billion in estimated tariff savings on flagged claims, even though its flag rate was close to average.
 These savings compare duties paid with the usual rates observed on imports without a preference claim.
+
+```{python}
+#| label: fig-agreement-results
+#| fig-cap: "Estimated tariff savings on flagged claims (left) and share of claims flagged (right), 2013–2025, for the 12 agreements with at least USD 5 million in savings on flagged claims."
+#| fig-alt: "Two bar charts in the same order. The Andean Community leads tariff savings with USD 463 million, followed by the United States with 171 million and the European Union with 115 million. Flag rates are highest for Canada at 13.1% and the Northern Triangle at 12.9%, compared with 2.3% for the Andean Community and 2.0% for all claims."
+import matplotlib.pyplot as plt
+import pandas as pd
+
+NAMES = {"Andean Community (CAN)": "Andean Community", "United States FTA": "United States",
+         "European Union FTA": "European Union", "Mexico FTA (G-3)": "Mexico",
+         "Mercosur ACE 72": "Mercosur (ACE 72)", "Canada FTA": "Canada",
+         "EFTA FTA (CHE, LIE, NOR, ISL)": "EFTA", "Argentina (ACE 59, Mercosur)": "Argentina (ACE 59)",
+         "Brazil (ACE 59, Mercosur)": "Brazil (ACE 59)", "Pacific Alliance (CHL, MEX, PER)": "Pacific Alliance",
+         "Korea FTA": "Korea", "Northern Triangle FTA (SLV, GTM, HND)": "Northern Triangle"}
+
+agreements = pd.read_csv("../outputs/agreement_scores_by_agreement.csv")
+rate, saved = agreements["share_0.5_plus"], agreements["duty_saved_usd_0.5_plus"]
+overall = (agreements.claims * rate).sum() / agreements.claims.sum()
+shown = agreements[saved >= 5e6].sort_values("duty_saved_usd_0.5_plus")
+
+fig, (left, right) = plt.subplots(1, 2, figsize=(7.5, 4.3), sharey=True)
+rows = range(len(shown))
+panels = [(left, shown["duty_saved_usd_0.5_plus"] / 1e6, "Tariff savings on flagged claims", "USD million", "{:,.0f}"),
+          (right, shown["share_0.5_plus"] * 100, "Share of claims flagged", f"All claims: {overall:.1%}", "{:.1f}%")]
+for ax, values, title, note, label in panels:
+    ax.barh(rows, values, height=0.6, color=TEAL)
+    for y, value in zip(rows, values):
+        ax.text(value + values.max() * 0.02, y, label.format(value), va="center", color=INK, fontsize=9.5)
+    ax.set_title(title, loc="left", fontsize=10.5, fontweight="bold", color=INK, pad=20)
+    ax.text(0, 1.02, note, transform=ax.transAxes, color=MUTED, fontsize=9)
+    ax.set_xlim(0, values.max() * 1.18)
+    bars_only(ax)
+left.set_yticks(rows, [NAMES[name] for name in shown.agreement], fontsize=10, color=INK)
+plt.tight_layout(w_pad=2)
+plt.show()
+```
 
 <!-- Sources: outputs/agreement_scores_by_year.csv and outputs/agreement_scores_by_agreement.csv. -->
 
 ### Price anomaly {#sec-results-price}
 
 The annual share of price flags ranged from 0.64% in 2013 to 0.88% in 2023.
-Unusually low prices made up 55% of flags and unusually high prices 45%, but the balance depended on the product: 71% of flags on vehicles and vehicle parts (HS87) were for low prices, while 74% of flags on apparel and footwear (HS61, HS62, and HS64) were for high prices.
-Declared values fell USD 2.1 billion below expected values among low-price flags and USD 3.2 billion above them among high-price flags, excluding prices at least 100 times above or below the expected price, which are often data errors.
+Unusually low prices made up slightly more than half of flags overall, but the balance depended on the product (@fig-price-direction).
+Flags on vehicles and their parts were mostly for low prices, while flags on apparel and footwear were mostly for high prices.
+In total, declared values fell USD 2.1 billion below expected values among low-price flags and USD 3.2 billion above them among high-price flags, excluding prices at least 100 times above or below the expected price, which are often data errors.
+
+```{python}
+#| label: fig-price-direction
+#| fig-cap: "Share of price flags for unusually low and unusually high prices, 2013–2025, for the ten product chapters with the most price flags."
+#| fig-alt: "Stacked bars of the share of price flags for low prices: 55% overall, vehicles and parts 71%, iron and steel articles 65%, furniture and lamps 65%, electrical equipment 62%, machinery 58%, plastics 57%, rubber 45%, footwear 31%, non-knitted apparel 25%, knitted apparel 23%. The rest are for high prices."
+import matplotlib.pyplot as plt
+import pandas as pd
+from matplotlib.patches import Patch
+
+NAMES = {"84": "Machinery", "85": "Electrical equipment", "39": "Plastics", "87": "Vehicles and parts",
+         "62": "Non-knitted apparel", "61": "Knitted apparel", "73": "Iron and steel articles",
+         "40": "Rubber", "94": "Furniture and lamps", "64": "Footwear"}
+
+by_chapter = pd.read_csv("../outputs/price_flags_by_chapter.csv", dtype={"hs2": str})
+shown = by_chapter.nlargest(10, "flagged")
+low = (shown.flagged_cheap / shown.flagged * 100).set_axis([f"{NAMES[c]} (HS{c})" for c in shown.hs2]).sort_values()
+low["All price flags"] = by_chapter.flagged_cheap.sum() / by_chapter.flagged.sum() * 100
+
+fig, ax = plt.subplots(figsize=(7.5, 4.2))
+rows = [*range(len(low) - 1), len(low) - 0.6]     # a small gap sets the total apart
+ax.barh(rows, low - 0.2, height=0.62, color=TEAL)
+ax.barh(rows, 100 - low - 0.2, left=low + 0.2, height=0.62, color=ORANGE)
+for y, share in zip(rows, low):
+    ax.text(1.5, y, f"{share:.0f}%", va="center", color="white", fontsize=9.5, fontweight="bold")
+    ax.text(98.5, y, f"{100 - share:.0f}%", va="center", ha="right", color="white", fontsize=9.5, fontweight="bold")
+ax.set_yticks(rows, low.index, fontsize=10, color=INK)
+ax.get_yticklabels()[-1].set_fontweight("bold")
+ax.legend(handles=[Patch(color=TEAL, label="Unusually low price"), Patch(color=ORANGE, label="Unusually high price")],
+          loc="lower left", bbox_to_anchor=(-0.01, 0.99), ncols=2, frameon=False, fontsize=9.5,
+          labelcolor=MUTED, handlelength=1, handleheight=1)
+ax.set_xlim(0, 100)
+bars_only(ax)
+plt.tight_layout()
+plt.show()
+```
 
 <!-- Sources: outputs/price_scores_by_year.csv and outputs/price_flags_by_chapter.csv, the latter generated by code/scoring/price_city_product_summary.py. The excluded extreme prices are 32,487 flagged lines (12.6%). -->
 
@@ -63,8 +135,6 @@ import matplotlib.pyplot as plt
 import pandas as pd
 from matplotlib.patches import Patch
 
-TEAL, LIGHT, INK, MUTED, RULE = "#0f766e", "#86c5bd", "#191919", "#666666", "#c2c2c2"
-
 drivers = pd.read_csv("../outputs/combined_flag_drivers.csv")
 total = drivers["count"].sum()
 drivers["kind"] = drivers.n_strong_signals.gt(0).map({True: "strong", False: "combined"})
@@ -88,11 +158,7 @@ ax.legend(handles=[Patch(color=TEAL, label="At least one weighted signal at 0.5+
           loc="lower left", bbox_to_anchor=(-0.01, 1.0), ncols=2, frameon=False, fontsize=9.5,
           labelcolor=MUTED, handlelength=1, handleheight=1)
 ax.set_xlim(0, 65)
-ax.set_xticks([])
-ax.tick_params(length=0)
-for side in ["top", "right", "bottom"]:
-    ax.spines[side].set_visible(False)
-ax.spines["left"].set_color(RULE)
+bars_only(ax)
 plt.tight_layout()
 plt.show()
 ```
@@ -110,7 +176,6 @@ Machinery and electrical equipment had the most flags, but knitted and non-knitt
 import matplotlib.pyplot as plt
 import pandas as pd
 
-TEAL, INK, MUTED, RULE = "#0f766e", "#191919", "#666666", "#c2c2c2"
 NAMES = {"84": "Machinery", "85": "Electrical equipment", "61": "Knitted apparel",
          "87": "Vehicles", "62": "Non-knitted apparel"}
 
@@ -130,11 +195,7 @@ for ax, values, title, label in panels:
                 fontsize=10, fontweight="bold")
     ax.set_title(title, loc="left", fontsize=10.5, fontweight="bold", color=INK, pad=20)
     ax.set_xlim(0, values.max() * 1.05)
-    ax.set_xticks([])
-    ax.tick_params(length=0)
-    for side in ["top", "right", "bottom"]:
-        ax.spines[side].set_visible(False)
-    ax.spines["left"].set_color(RULE)
+    bars_only(ax)
 left.set_yticks(rows, [f"{NAMES[key]} (HS{key})" for key in chapters.key], fontsize=10, color=INK)
 right.axvline(overall, color=INK, linewidth=1.2)
 right.text(overall, len(chapters) - 0.4, f"All imports: {overall:.1f}%", ha="center", va="bottom", color=MUTED, fontsize=9)
