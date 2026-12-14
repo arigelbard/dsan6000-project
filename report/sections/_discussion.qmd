@@ -25,7 +25,6 @@ Typing errors also score high: about one in eight price flags is 100 times or mo
 **A low score doesn't clear a shipment.**
 The signals look for details that don't fit together, so a false declaration that is consistent throughout can pass.
 When we planted Chinese goods relabelled with a consistent paper trail, the trade agreement signal flagged about half of them.
-The routing signal put only 5% of a similar set among its most unusual 1% of lines.
 Price misses most moderate changes: it flagged 22% of prices cut to a tenth, but only 2.4% of prices cut in half.
 
 **The weights and cut-offs are judgment calls.**
