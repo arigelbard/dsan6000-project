@@ -1,5 +1,0 @@
-method,easy_caught_top1pct,easy_caught_top3pct,easy_auc,hard_caught_top1pct,hard_caught_top3pct,hard_auc,share_of_top1pct_that_are_fakes
-rarity,0.256,0.476,0.934,0.218,0.505,0.95,0.214
-logit,0.319,0.569,0.953,0.287,0.595,0.961,0.274
-logit_x,0.325,0.59,0.956,0.302,0.625,0.965,0.284
-rf,0.291,0.564,0.952,0.297,0.551,0.96,0.267

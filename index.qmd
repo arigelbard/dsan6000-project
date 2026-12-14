@@ -1,0 +1,87 @@
+---
+title: "Customs Risk Watchlist: Flagging Unusual Imports in Colombia"
+author:
+  - name: Fareeza Ali
+  - name: Pavlos Baffes
+  - name: Ari Gelbard
+date: today
+jupyter: python3
+abstract: |
+  Customs agencies can inspect only a small share of imports, and public trade data doesn't say which past shipments turned out to be fraudulent.
+  We test whether import declarations alone can still produce a useful watchlist for Colombia.
+  Using Apache Spark on AWS, we cleaned 45.3 million declaration lines from 2012 to 2025 and built four signals, each aimed at a known fraud pattern: unusual shipping and invoicing routes, doubtful trade agreement claims, abnormal prices, and products that don't fit the importer's city.
+  Each signal scores a line from 0 to 1 by how unusual it is compared with similar imports, and gives a short written reason.
+  The four scores are then combined into one.
+  Of the 42.4 million lines scored from 2013 to 2025, 1.36 million (3.2%) were flagged for a closer look, about a fifth of them only because weaker warnings added up.
+  About 20,000 lines had two or more strong signals, which gives analysts a practical place to start.
+  Tests with planted fakes show that the route, trade agreement and price signals catch some patterns well, but miss many false declarations that are consistent or only moderately mispriced.
+  With no inspection results, we can't measure how many flags are real fraud, so the watchlist is a way to decide what to review first, not proof of wrongdoing.
+  An interactive dashboard lets analysts filter and re-weight the results.
+---
+
+```{python}
+#| include: false
+# Shared chart style, used by every chart in sections/
+import matplotlib.pyplot as plt
+
+plt.rcParams["font.family"] = "sans-serif"
+plt.rcParams["font.sans-serif"] = ["Arial", "Helvetica", "DejaVu Sans"]
+TEAL, LIGHT, ORANGE = "#0f766e", "#86c5bd", "#c2621b"
+INK, MUTED, RULE = "#191919", "#666666", "#c2c2c2"
+
+
+def bars_only(ax):
+    """Keep just the bars and a thin baseline; values are labelled directly."""
+    ax.set_xticks([])
+    ax.tick_params(length=0)
+    for side in ["top", "right", "bottom"]:
+        ax.spines[side].set_visible(False)
+    ax.spines["left"].set_color(RULE)
+```
+
+{{< include sections/_introduction.qmd >}}
+
+{{< include sections/_background.qmd >}}
+
+# Data and Methods {#sec-data-methods}
+
+{{< include sections/_data.qmd >}}
+
+{{< include sections/_eda.qmd >}}
+
+{{< include sections/_methods-overview.qmd >}}
+
+{{< include sections/_methods-routing.qmd >}}
+
+{{< include sections/_methods-agreement.qmd >}}
+
+{{< include sections/_methods-price.qmd >}}
+
+{{< include sections/_methods-city-product.qmd >}}
+
+{{< include sections/_methods-combined.qmd >}}
+
+{{< include sections/_results.qmd >}}
+
+{{< include sections/_validation.qmd >}}
+
+{{< include sections/_dashboard.qmd >}}
+
+# Future Work / Next Steps {#sec-future-work}
+
+{{< include sections/_discussion.qmd >}}
+
+{{< include sections/_conclusion.qmd >}}
+
+{{< include sections/_availability.qmd >}}
+
+# References {.unnumbered}
+
+::: {#refs}
+:::
+
+# Appendix {.unnumbered}
+
+{{< include sections/_validation-details.qmd >}}
+
+{{< include sections/_appendix.qmd >}}
