@@ -2,7 +2,7 @@
 
 This project set out to see how far public data alone could go in helping customs agencies decide where to look. By comparing each import with earlier, similar ones, we scored declaration lines on their route, trade agreement claim, price and city, and combined the results into a single watchlist. Each flagged line comes with a short written reason that an analyst can check.
 
-Combining the signals produces a broader watchlist than any one signal alone.
+Combining the signals also finds lines that no single signal would flag alone.
 
 The most valuable next step would be to work with customs inspectors to establish how well the watchlist identifies fraud. Even a few hundred inspection results, from both flagged lines and a random sample of unflagged ones, would show how often the flags are right and what they overlook. They would also let us set the weights and the 0.5 cut-off from evidence, where we currently rely on our own judgment.
 

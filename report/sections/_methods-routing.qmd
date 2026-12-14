@@ -66,7 +66,7 @@ $$
 u_i = u_{s,i} + u_{p,i}.
 $$ {#eq-routing-surprise}
 
-Adding negative log probabilities combines evidence from both models: a import can receive a high combined anomaly value because of its shipped-from country, its seller country, or both.
+Adding negative log probabilities combines evidence from both models: an import can receive a high combined anomaly value because of its shipped-from country, its seller country, or both.
 We retain each component so an analyst can see which part of the route contributed to the score.
 
 #### Context adjustments
@@ -76,10 +76,10 @@ Each applicable condition in @tbl-routing-context adds points to the combined an
 
 | Context | Condition | Points |
 |:--|:--|--:|
-| Invoicing-risk jurisdiction^\*^ | Seller country is on the project's risk list and differs from both the origin country and the shipped-from country. | 3 |
-| Possible origin disguise^†^ | Origin country is not China, but the shipped-from country or seller country is China, for HS chapters 50–64 or 72–73. | 2 |
-| Contraband-prone product^‡^ | HS chapters 22, 24, or 50–64, or headings 8471, 8517, 8518, or 8528. | 1 |
-| Border crossing^§^ | Cleared at one of the eight designated border customs offices. | 1 |
+| Invoicing-risk jurisdiction | Seller country is on the project's risk list and differs from both the origin country and the shipped-from country. | 3 |
+| Possible origin disguise | Origin country is not China, but the shipped-from country or seller country is China, for HS chapters 50–64 or 72–73. | 2 |
+| Contraband-prone product | HS chapters 22, 24, or 50–64, or headings 8471, 8517, 8518, or 8528. | 1 |
+| Border crossing | Cleared at one of the eight designated border customs offices. | 1 |
 
 : Context adjustments added to the combined route anomaly. {#tbl-routing-context}
 
