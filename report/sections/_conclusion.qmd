@@ -1,4 +1,4 @@
-# Conclusion and future work {#sec-conclusion}
+## Conclusion and future work {#sec-conclusion}
 
 Customs agencies can only inspect a small share of what crosses the border, and records of past fraud are rarely public. This project set out to see how far public data alone could go in narrowing down where to look. By comparing each import with earlier, similar ones, we scored 42.4 million declaration lines on their route, trade agreement claim, price and city, and combined the results into a single watchlist. About 1.36 million lines, or 3.2%, stood out as worth a closer look, each with a short written reason that an analyst can check.
 

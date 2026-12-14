@@ -1,6 +1,6 @@
-# Data and pipeline {#sec-data}
+## Data and pipeline {#sec-data}
 
-## Source data
+### Source data
 
 We use Colombia's import declarations from January 2012 to December 2025, collected by the customs agency (DIAN) and published by the national statistics office [@dane_impo_2012_2024; @dane_impo_2025].
 The raw data is 168 monthly CSV files, about 10 GB in total.
@@ -14,22 +14,28 @@ Three changes over time limit what can be compared:
 - **Importer cities** are missing for all of 2012.
 - **Country codes** switch from DIAN's own list to international codes in January 2025, so we translated both to one standard.
 
-## Cleaning
+### Cleaning
+
+We clean the monthly files in PySpark, detecting their delimiters, character encodings, and numeric formats before standardizing columns and codes.
+Blank values and missing-value placeholders become nulls.
 
 A line is removed only if none of the four signals can use it, because a value that breaks one signal may not matter to another.
-Only 32 lines were removed, all malformed or blank.
-Everything else was repaired or kept with a warning.
+The cleaning run retained 45,341,304 lines and placed 32 malformed or blank lines in a separate quarantine table.
+Other data problems were repaired or recorded as warnings on retained lines.
 
 The main repairs were:
 
-- **Product codes in August 2024:** codes that had lost their leading zero were restored.
-- **Duties in February 2023:** the column held other numbers, so we rebuilt it from total taxes minus VAT.
+- **Product codes in August 2024:** shifted codes were repaired against known tariff codes, with units used to resolve selected cases. Unresolved ambiguities were kept with a warning.
+- **Duties in February 2023:** corrupted values were rebuilt from the total VAT-and-other-charges field minus VAT, with negative results set to zero.
 - **City codes:** codes with missing zeros were rebuilt using the importer's department.
+- **Country and agreement codes:** country codes were mapped to ISO3, with a separate marker for Colombian free zones, and agreement codes were standardized to three characters.
 
-The most common warning marks 12.7 million lines (28%) whose net weight is exactly 90% of the gross weight, which suggests an estimate.
-After cleaning, the declared duties matched the tariff rate times the value on at least 98.6% of lines in every month.
+The most common warning marks 12.7 million lines (28%) whose net weight is approximately 90% of gross weight, which suggests an estimate.
+Monthly checks account for every raw line, and the saved output has no repeated line IDs.
+Declared duties agree with the tariff rate applied to CIF value in Colombian pesos on at least 98.6% of lines in every month, allowing a difference of up to the greater of COP 1,000 or 1% of declared duties.
 
-Each signal then uses the lines that have the fields it needs (@tbl-signal-lines).
+A separate eligibility table records which signals have the fields they need and why other lines are excluded (@tbl-signal-lines).
+These counts describe inputs available after shared cleaning, before each signal applies its scoring restrictions and historical-data requirements.
 
 | Signal | Usable lines | Share of all lines | Main reason a line is left out |
 |:--|--:|--:|:--|
@@ -38,34 +44,41 @@ Each signal then uses the lines that have the fields it needs (@tbl-signal-lines
 | Price anomaly | 38.9 million | 85.7% | Under 1 kg |
 | City–product mismatch | 42.3 million | 93.3% | No importer city |
 
-: Import lines each signal can use, 2012–2025. {#tbl-signal-lines}
+: Import lines eligible after shared cleaning, 2012–2025. {#tbl-signal-lines}
 
 The trade agreement share is low because most imports don't claim an agreement; 99.8% of the lines that do can be used.
 
-## Architecture
+### Architecture
 
 The pipeline runs in Apache Spark on AWS (@fig-pipeline).
 
 ```{mermaid}
 %%| label: fig-pipeline
-%%| fig-cap: "The data pipeline. Every table is stored in Amazon S3 as Parquet."
+%%| fig-cap: "The data pipeline. Every table is stored in AWS S3 as Parquet."
 flowchart LR
   A[Monthly CSV files] --> B[Shared cleaning]
   B --> C[Cleaned table<br>45.3M lines]
-  C --> D1[Routing] & D2[Trade agreement] & D3[Price] & D4[City–product]
-  D1 & D2 & D3 & D4 --> E[Combined score]
+  C --> D[<b>Signal scores</b><br>Routing<br>Trade agreement<br>Price<br>City–product]
+  D --> E[Combined score]
   E --> F[Dashboard]
+  C --> F
+  D --> F
 ```
 
 Cleaning handles one month at a time, so a new month can be added without reprocessing the rest.
-It took 109 minutes on a single two-core machine.
+The saved cleaning notebook configures Spark in local mode on an EC2 instance with two processing threads.
+Its monthly QA records total 109 minutes of cleaning time across all 168 months.
+Cleaned imports, eligibility records, quarantined lines, and QA summaries are written locally as Parquet before being copied to S3.
 
 Tables are stored as Parquet files split by year and month, so a job reads only the periods it needs and a rerun replaces only its own months.
 Every line has a permanent ID that links the cleaned data, the four signal scores and the combined score.
 
-Scoring was heavier, so we ran it on a Spark cluster of one main machine and two to four workers.
+Scoring used standalone Spark clusters with one main machine and two to four workers.
 Routing took 3 hours 40 minutes for 2013–2025, because it trains models for every year.
 The combined score took 18 minutes.
 
 The dashboard doesn't use Spark.
 It reads a small extract, holding the roughly 7% of lines that could be flagged.
+For each of those lines, the extract also includes the full record from the cleaned table, which the dashboard shows in the case file.
+
+<!-- Cleaning source: code/cleaning/data-cleaning.ipynb, setup and sections 3–8. The saved configuration uses local[2]; 109 minutes is the sum of qa_summary.seconds, not the duration of the saved rerun, which skipped completed months. -->

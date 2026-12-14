@@ -1,8 +1,8 @@
-## City-product mismatch {#sec-methods-city-product}
+### City-product mismatch {#sec-methods-city-product}
 
 The city–product signal looks for the front-company pattern, an importer bringing in goods that don't fit its business. The exploratory analysis (@sec-eda-city-product) showed that the importer's sector and tax ID are missing for most of the period, so the signal uses the importer's city as a proxy instead. For every import line, it asks how unusual the product (HS4 heading) is for that city, compared with the rest of Colombia. The yes-or-no rules tested in the exploratory analysis carried real signal, but they flagged small cities far more often than large ones, because a small city imports few products and almost anything looks absent there. Instead, we use one continuous score that measures how far a city's imports of a product fall short of what its size predicts, and that discounts gaps where little was expected. The same method runs from 2013 to 2025, so its results can be compared across years.
 
-### The score
+#### The score
 
 The score starts from a simple expectation, how many rows of a product a city would have imported if it bought like the rest of the country. For an import line in city $c$, product $p$ and month $t$, every count is taken over the twelve months before $t$, from $t-12$ to $t-1$. Let $n_{c,p,t}$ be the number of rows of product $p$ imported by city $c$ in that window, $N_{c,t}$ the number of rows of any product imported by the city, and $p^{\text{nat}}_{p,t}$ the product's share of all rows nationally. The expected count is then
 
@@ -31,13 +31,13 @@ This makes the score easy to read. It is the share of the expected imports of th
 
 The prior $a$ is meant to fix the small-city problem. When $E$ is large and $n$ is near zero, the product is missing from a place that should have it, and the score is close to 1. When $E$ is small, either because the city is small or because the product is rare everywhere, adding $a$ to both counts pulls the lift toward 1 and the score toward 0, because a gap there is weak evidence. A city that never imported a product scores $1 - a/(E + a)$, so the never-imported rule from the exploratory analysis becomes the top of a continuous scale, ordered by how many imports were expected. @sec-validation tests how much the results depend on $a$ and on the length of the window.
 
-### Where a line can't be scored
+#### Where a line can't be scored
 
 Not every line has a city history to score against. The city code is missing for all of 2012, so the first full year of city history ends in December 2013, and city scores start in January 2014. When the city can't be scored, a line falls back to the same score computed for the importer's department. This covers all of 2013, lines without a city code, and cities that imported nothing in the previous twelve months. After 2013 the fallback is rarely needed, since 99.8% to 100% of lines are scored at city level each year.
 
 A few lines get no score at either level. All of 2012 is used only as history, and products not imported anywhere in Colombia in the previous twelve months are left unscored, since they look new everywhere and say nothing about the location. An unscored line has an empty score, which is different from a score of 0. Zero means the line was checked and looked normal, and keeping the two apart stops an unchecked line from looking clean in the combined score (@sec-methods-combined).
 
-### Design choices
+#### Design choices
 
 A few other choices concern how products are compared and how scores are reported. Products are compared at the four-digit HS heading, because it stays stable across the 2017 and 2022 revisions of the tariff classification while finer codes change. To make each score traceable, every scored line also keeps $n$, $N$, $E$ and the lift, and a short written reason when the score is above 0. For example, one city's reason records that it imported no rows of HS4 heading 8517 in the previous twelve months, against about 1,276 expected.
 

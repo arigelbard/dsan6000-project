@@ -1,9 +1,9 @@
-## Combined score {#sec-methods-combined}
+### Combined score {#sec-methods-combined}
 
 We join the four signal scores by import line and combine them into one score for the watchlist.
 The calculation allows several moderate anomalies to raise an import above the review cutoff, while accounting for overlap between the routing and trade agreement signals.
 
-### Routing and trade agreement overlap
+#### Routing and trade agreement overlap
 
 An import shipped from outside its claimed agreement can raise both the routing score and the trade agreement score.
 For example, goods declared as Bolivian but shipped from Argentina may have an unusual route and trigger the agreement's shipping-path check.
@@ -24,7 +24,7 @@ $$ {#eq-combined-route-agreement}
 For example, routing and trade agreement scores of 0.7 and 0.6 contribute 0.7 when the overlap rule applies, rather than 0.88.
 The rule applies to the full trade agreement score, including any contribution from its other checks.
 
-### Signal weights
+#### Signal weights
 
 Routing, trade agreement, and price retain their full scores.
 We multiply the city–product score by 0.55 to give less weight to location alone, which serves as a proxy for the importer's business activity.
@@ -32,7 +32,7 @@ With this weight, the city–product score must reach approximately 0.91 to cros
 Lower values can still contribute alongside the other signals.
 These default weights are author choices, and analysts can adjust them in the dashboard.
 
-### Final score
+#### Final score
 
 Let $p_i$ be the price score and $c_i$ the city–product score.
 Using the default weights, the final score is

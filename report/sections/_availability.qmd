@@ -1,0 +1,7 @@
+# Data and Code Availability {#sec-availability}
+
+- **Analysis code:** [GitHub repository](https://github.com/arigelbard/dsan6000-project)
+- **Source data:** [DANE import microdata, 2012–2024](https://microdatos.dane.gov.co/index.php/catalog/473) and [2025–2026](https://microdatos.dane.gov.co/index.php/catalog/856)
+- **Data dictionary:** [Table and column definitions](https://github.com/arigelbard/dsan6000-project/blob/main/code/cleaning/DATA_DICTIONARY.md)
+
+<!-- TODO: explain access to the processed data and scoring outputs needed for reproduction. -->

@@ -1,4 +1,4 @@
-# Data dictionary {.appendix .unnumbered}
+## Data dictionary {.unnumbered}
 
 Every table has a primary key based on `line_id`, a permanent ID for each import line.
 @tbl-app-tables lists the main tables, and @tbl-app-columns the columns the signals use most.
@@ -36,9 +36,13 @@ The full dictionary, with every column, is [in the project repository](https://g
 
 : Main columns. {#tbl-app-columns}
 
-# Cluster setup {.appendix .unnumbered}
+## Cluster setup {.unnumbered}
 
-Scoring ran on standalone Spark clusters that we built on Amazon EC2.
+Cleaning and scoring used Apache Spark on AWS EC2 with different execution setups.
+The saved shared-cleaning and signal-cleaning notebooks configure Spark 4.1.4 with `local[2]`, which runs two processing threads on the notebook's machine.
+Their configured driver memory is 3 GB, and they write local Parquet outputs before copying them to S3.
+
+Scoring ran on standalone Spark clusters with separate worker machines.
 @tbl-app-cluster shows the setup used for the routing, trade agreement and combined scores.
 
 | Part | Setup |
@@ -46,7 +50,7 @@ Scoring ran on standalone Spark clusters that we built on Amazon EC2.
 | Main machine | One `t3.large` (2 cores, 8 GB), running the Spark master and the notebook |
 | Workers | Two `t3.large` machines, 4 cores in total |
 | Software | Spark 4.1.4 and Java 21 on Ubuntu |
-| Storage | Amazon S3, read and written directly by every machine |
+| Storage | AWS S3, read and written directly by every machine |
 | Access | An IAM role on each machine, so no keys are stored in the code |
 
 : Spark cluster for the routing, trade agreement and combined scores. {#tbl-app-cluster}
@@ -58,3 +62,26 @@ Three things mattered most in getting the clusters to work:
 - **Matching versions:** Spark has to be the same version on every machine and in the notebook.
 - **Memory:** a worker needs some memory left for the operating system, so Spark could use only part of the 8 GB. Jobs that asked for too much were stopped.
 - **Open network:** the machines had to be allowed to reach each other on every port, because Spark uses many of them.
+
+## Combined flags by year {#sec-app-combined-years}
+
+```{python}
+#| label: tbl-flagged-by-year
+#| tbl-cap: "Import lines flagged by the combined score (0.5 or more), by year."
+import pandas as pd
+from IPython.display import Markdown
+
+by_year = pd.read_csv("../outputs/combined_scores_by_year.csv")
+columns = ["lines", "flagged", "only_by_combining"]
+total = by_year[columns].sum().to_frame().T.assign(year="Total")
+table = pd.concat([by_year[["year", *columns]], total], ignore_index=True)
+
+rows = [
+    f"| {r.year} | {int(r.lines):,} | {int(r.flagged):,} | {r.flagged / r.lines:.1%} | {int(r.only_by_combining):,} |"
+    for r in table.itertuples()
+]
+header = ["| Year | Lines evaluated | Flagged | Share flagged | Flagged only by combining |", "|:--|--:|--:|--:|--:|"]
+Markdown("\n".join(header + rows))
+```
+
+The denominator includes all evaluated import lines, including 615 that received no score because none of the signals could score them.

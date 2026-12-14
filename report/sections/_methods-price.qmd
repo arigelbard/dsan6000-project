@@ -1,10 +1,10 @@
-## Price anomaly {#sec-methods-price}
+### Price anomaly {#sec-methods-price}
 
 The price anomaly signal compares the declared price per kilogram of each import line with an expected price for the same product.
 The expected price starts from the product's median price in the previous calendar year, then adjusts for shipment size and for market-wide price changes.
 The further the declared price is from the expected price, relative to how much that product's prices normally vary, the higher the score.
 
-### Median price
+#### Median price
 
 Prices are compared within product groups.
 A product group is the most specific product code with at least 500 import lines in the previous year: the 10-digit tariff line if possible, otherwise the 6-digit code (HS6), otherwise the 4-digit heading (HS4).
@@ -18,7 +18,7 @@ $$ {#eq-price-median}
 
 We use logs so that a price twice the median and a price half the median are equally far from it.
 
-### Shipment size adjustment
+#### Shipment size adjustment
 
 Price per kilogram falls as shipments get heavier, so without an adjustment large shipments would look underpriced.
 For import line $i$, the adjustment is
@@ -35,7 +35,7 @@ The slope $b_g$ is how much the log price changes when the weight grows tenfold:
 Each group's slope is estimated from its own lines in the previous year, pulled toward the slope across all products when its weights vary little, and kept between $-1$ and $0$.
 An earlier version used one slope for all products, which wrongly flagged large shipments of bulk goods such as fuel, whose price per kilogram barely changes with size.
 
-### Market shift
+#### Market shift
 
 Some prices move for everyone.
 Many commodities, such as corn and steel, cost 1.5 to 2 times as much in 2021 as in 2020, and comparing them only with the previous year would flag a whole market as overpriced.
@@ -50,7 +50,7 @@ The fraction shrinks the shift for groups with few lines, and the cap limits it 
 This is the only part of the score that uses data from the year being scored.
 A few mispriced lines barely move the median, but if most of a group's lines were mispriced in the same direction, the shift would hide part of the anomaly.
 
-### Score
+#### Score
 
 The score depends on how far a line's price is from the expected price, measured in units of the group's normal spread:
 

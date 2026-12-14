@@ -1,4 +1,4 @@
-# Methods {#sec-methods}
+## Methods {#sec-methods}
 
 We evaluate import declaration lines using four signals that examine different aspects of an import:
 

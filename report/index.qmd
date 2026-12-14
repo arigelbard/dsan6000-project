@@ -23,6 +23,8 @@ abstract: |
 
 {{< include sections/_background.qmd >}}
 
+# Data and Methods {#sec-data-methods}
+
 {{< include sections/_data.qmd >}}
 
 {{< include sections/_eda.qmd >}}
@@ -39,21 +41,27 @@ abstract: |
 
 {{< include sections/_methods-combined.qmd >}}
 
-{{< include sections/_validation.qmd >}}
-
 {{< include sections/_results.qmd >}}
 
+{{< include sections/_validation.qmd >}}
+
 {{< include sections/_dashboard.qmd >}}
+
+# Future Work / Next Steps {#sec-future-work}
 
 {{< include sections/_discussion.qmd >}}
 
 {{< include sections/_conclusion.qmd >}}
 
-{{< include sections/_contributions.qmd >}}
+{{< include sections/_availability.qmd >}}
 
 # References {.unnumbered}
 
 ::: {#refs}
 :::
+
+# Appendix {.unnumbered}
+
+{{< include sections/_validation-details.qmd >}}
 
 {{< include sections/_appendix.qmd >}}

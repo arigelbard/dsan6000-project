@@ -1,9 +1,9 @@
-# Dashboard {#sec-dashboard}
+## Dashboard {#sec-dashboard}
 
 The dashboard turns the scores into watchlists that a customs analyst can work through.
 It is a Streamlit app covering January 2013 to December 2025, and it is a tool for deciding what to look at first, not a verdict on any import.
 
-## Who it is for
+### Who it is for
 
 Each signal has its own page, because different teams investigate different risks:
 
@@ -18,7 +18,7 @@ Each signal has its own page, because different teams investigate different risk
 
 : Main dashboard pages. {#tbl-dashboard-pages}
 
-## Working through a watchlist
+### Working through a watchlist
 
 **1. Start with the overview.**
 The analyst picks a period and a cut-off score, which apply to every page (@fig-dash-overview).
@@ -40,7 +40,7 @@ The list can also be downloaded as a spreadsheet file.
 
 ![Case file for one flagged import.](images/dashboard-case-file.png){#fig-dash-case}
 
-## Limits
+### Limits
 
 Importer names are published only until November 2022, so later imports can't be traced to a company in the dashboard.
 "Money at stake" adds the duty saved by doubtful claims to the value missing from underpriced goods.

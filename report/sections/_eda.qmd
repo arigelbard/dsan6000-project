@@ -1,16 +1,39 @@
-# Exploratory analysis {#sec-eda}
+## Exploratory analysis {#sec-eda}
 
 <!-- One or two findings per signal: the ones that shaped its score. -->
 
-## Routing
+### Routing
 
-<!-- TODO. Source: code/eda/routing-mismatch-eda.ipynb, section 12 -->
+Across 2012–2025, about half of import lines involved more than one country among origin, shipped-from, and seller.
+The most common indirect arrangement was an import whose shipped-from and seller countries matched but differed from its origin, accounting for 27% of lines.
+All three countries differed in only 7.4% of lines.
+These patterns showed that a difference between countries alone would identify too many imports to be useful.
 
-## Trade agreements
+Indirect routing also varied by product.
+The share of import value shipped from outside the origin country was 45–48% for apparel, 42% for footwear, and 34% for electronics, compared with a median of 12% across the product chapters examined.
+Entry locations differed as well, with 66% of import value at Maicao shipped from outside the origin country.
+These differences motivated comparisons that account for the product and customs office, rather than treating the same route as equally unusual for every import.
 
-<!-- TODO. Source: code/eda/trade-agreement-origin-eda.ipynb, sections 11 and 19 -->
+<!-- Sources: code/eda/routing-mismatch-eda.ipynb, sections 4, 6, 8 and 12. Product comparisons cover HS chapters with at least USD 2 billion in imports. -->
 
-## Prices
+### Trade agreements
+
+About 6.6 million import lines claimed a trade agreement preference in 2012–2025, representing 14.5% of lines and USD 237 billion in import value.
+Among these claims, 83% paid no tariff.
+The US, EU, Mexico, Andean Community, and Mercosur agreements together accounted for 79% of claimed import value.
+
+The initial membership comparison found that only 0.06% of claims named an origin outside the agreement.
+Of those, 88% involved Venezuelan goods claimed under the Andean Community code in 2012–2013.
+This exploratory comparison used an undated membership list, so it identified cases to examine rather than determining membership in each import month.
+The concentration around changes in membership motivated the dated reference table and transition allowances used in the final method.
+
+Differences in the physical route were more common.
+Each year, about 1–2% of claims involved goods shipped from outside the agreement, while seller countries outside the agreement accounted for 11% of claims over the full period.
+These findings motivated checks beyond declared membership, focusing on the shipped-from country and whether the import's characteristics fit its stated origin.
+
+<!-- Sources: code/eda/trade-agreement-origin-eda.ipynb, sections 11 and 19. These are exploratory counts, not the final dated-membership scoring results. -->
+
+### Prices
 
 We explored 2012–2025 with a simpler version of the score, which compared each line's price per kilogram with the product's median price in the previous year.
 Four findings shaped the final method.
@@ -31,7 +54,7 @@ Without an adjustment, large shipments looked cheap and small ones expensive (se
 In 2021, when many commodity prices rose, 79% of flags were on the expensive side, compared with 56–73% in other years.
 This is why the final score includes a market shift.
 
-## Products by city {#sec-eda-city-product}
+### Products by city {#sec-eda-city-product}
 
 The front-company signal was first planned around the importer's economic sector, but the sector code is filled in for only 11 months (seven in 2012 and one each in 2014, 2015, 2020 and 2023), and importer tax IDs, which would allow a firm-level version, end in November 2022. We therefore instead tested the importer's location as a proxy, using city and department codes. Unlike the sector code, the city is recorded reliably from 2013 on, and it matches the importer's department in nearly every row. One problem is that imports are concentrated in a few places. Bogotá alone accounts for more than half of all rows and imports about 97% of HS4 products, so for the largest cities almost no product looks out of place, a problem the rules below run into.
 
