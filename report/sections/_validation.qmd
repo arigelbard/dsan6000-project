@@ -19,12 +19,10 @@ The origin model could identify about half of these internally consistent claims
 
 For comparison, 1.7% of observed claims reached the cutoff in those months.
 The altered imports were selected to have estimated tariff savings of at least five percentage points, so their detection rates describe claims with a financial incentive.
-Because the observed claims have no confirmed outcomes, their flag rate does not measure false positives.
 
 ### Prices
 
-No import line is labeled as fraud, so we can't measure how many flagged prices are real cases.
-Instead, we ran five checks on whether the score behaves as intended (see @sec-methods-price for how $z$ and the score are defined).
+We ran five checks on whether the score behaves as intended (see @sec-methods-price for how $z$ and the score are defined).
 
 The score flags only large distortions, and only some of those (@tbl-price-planted).
 A price cut to a tenth is flagged 22% of the time, about 30 times the normal rate, but a halved price only 2.4% of the time.
@@ -33,8 +31,8 @@ Price alone will therefore miss most moderate under-invoicing, but weaker scores
 
 ### Products by city {#sec-validation-city-product}
 
-With no confirmed front companies to test against, we investigated whether the score agrees with other signs that a product doesn't fit its importer, whether it fixes the small-city problem, and whether it holds up when its settings change. Most of these tests look at the top 1% of lines by score, which means scores above about 0.75. The output also passed every integrity check, including five scores recomputed by hand from the raw rows.
+We investigated whether the score agrees with other signs that a product doesn't fit its importer, whether it fixes the small-city problem, and whether it holds up when its settings change. Most of these tests look at the top 1% of lines by score, which means scores above about 0.75. The output also passed every integrity check, including five scores recomputed by hand from the raw rows.
 
-Taken together, the tests show that the score finds products that don't fit a city, and that this overlaps with products that don't fit the importer's sector. They can't show how many of those lines involve a front company. A high score is best read as supporting evidence, which is how the combined score treats it (@sec-methods-combined).
+Taken together, the tests show that the score finds products that don't fit a city, and that this overlaps with products that don't fit the importer's sector. A high score therefore works best as supporting evidence, which is how the combined score treats it (@sec-methods-combined).
 
 [Detailed evaluation tables and checks](#sec-validation-details)

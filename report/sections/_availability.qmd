@@ -1,7 +1,11 @@
 # Data and Code Availability {#sec-availability}
 
-- **Analysis code:** [GitHub repository](https://github.com/arigelbard/dsan6000-project)
-- **Source data:** [DANE import microdata, 2012–2024](https://microdatos.dane.gov.co/index.php/catalog/473) and [2025–2026](https://microdatos.dane.gov.co/index.php/catalog/856)
-- **Data dictionary:** [Table and column definitions](https://github.com/arigelbard/dsan6000-project/blob/main/code/cleaning/DATA_DICTIONARY.md)
+All of the code behind this report is in our public [GitHub repository](https://github.com/arigelbard/dsan6000-project), from the cleaning and exploratory notebooks to the scoring and the dashboard.
+The original import declarations are published by DANE for [2012–2024](https://microdatos.dane.gov.co/index.php/catalog/473) and [2025–2026](https://microdatos.dane.gov.co/index.php/catalog/856).
 
-<!-- TODO: explain access to the processed data and scoring outputs needed for reproduction. -->
+To make the results easy to explore, we also share the data behind the dashboard in a public AWS S3 folder, `s3://colombia-import-fraud-data/dashboard/`, which can be read without an AWS account.
+It contains every import line that could be flagged under any of the dashboard's weights, along with its scores, the reasons behind them, and its full cleaned record.
+In addition, it includes monthly totals for all the lines we evaluated, so readers can recalculate the flag rates themselves.
+
+The complete cleaned and scored tables are kept in a private part of the same bucket, but they can be rebuilt by running our notebooks on the DANE files.
+Meanwhile, summary results are saved as CSV files in the repository's [outputs folder](https://github.com/arigelbard/dsan6000-project/tree/main/outputs), and the [data dictionary](https://github.com/arigelbard/dsan6000-project/blob/main/code/cleaning/DATA_DICTIONARY.md) explains the columns in the main tables.
