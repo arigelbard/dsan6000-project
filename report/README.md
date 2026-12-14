@@ -13,6 +13,22 @@ A suggested split, based on who built each signal. Change it as needed.
 | Pavlos | `_methods-price.qmd` | `_data.qmd`, `_dashboard.qmd`, `_discussion.qmd`, `_appendix.qmd` |
 | Everyone | Own part of `_eda.qmd` and `_validation.qmd` | `_contributions.qmd`, abstract in `index.qmd` |
 
+## Manuscript structure
+
+The manuscript now groups the existing drafts into Introduction, Data and Methods, Results, Future Work / Next Steps, Data and Code Availability, References, and Appendix.
+Background is nested under Introduction, and exploratory analysis is part of Data and Methods.
+The evaluation summaries in `_validation.qmd` and the dashboard are under Results.
+Detailed evaluation tables and checks are in `_validation-details.qmd` in the appendix.
+Discussion and conclusion are under Future Work / Next Steps.
+`_contributions.qmd` is retained but not included in the manuscript.
+
+This reorganization preserves the existing prose. Before finalizing:
+
+- Update the introduction's roadmap to describe the new grouping.
+- Review repetition between the introduction, background, discussion, and conclusion after Results is drafted.
+- Add access instructions for processed data and scoring outputs in `_availability.qmd`.
+- Complete the remaining Results, routing/agreement EDA and evaluation, and abstract drafts.
+
 ## Preview
 
 Install [Quarto](https://quarto.org/docs/get-started/), then run this from the project folder:

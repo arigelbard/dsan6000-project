@@ -1,6 +1,6 @@
-# Discussion and limitations {#sec-discussion}
+## Discussion and limitations {#sec-discussion}
 
-## What the results mean for a customs agency
+### What the results mean for a customs agency
 
 The combined score flags 1.36 million of the 42.4 million import lines scored, or 3.2%, and the yearly share stays between 2.9% and 3.7%.
 That is still about 104,000 lines a year, so the ranking is more useful than the flag itself.
@@ -16,7 +16,7 @@ The published data covers imports that have already been declared, so our versio
 To screen shipments as they arrive, an agency would need to run the pipeline on its own live declarations.
 One part would have to change: the price score's market shift uses prices from the whole year being scored (@sec-methods-price), so it would have to be estimated from the months available so far.
 
-## Limitations
+### Limitations
 
 **Flags provide leads to possible fraud.**
 We have no inspection results, so we can't say how many flagged lines are fraud, or how much fraud the scores miss.

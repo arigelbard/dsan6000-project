@@ -1,11 +1,11 @@
-## Trade agreement origin {#sec-methods-agreement}
+### Trade agreement origin {#sec-methods-agreement}
 
 The trade agreement origin signal identifies unusual claims for reduced tariffs.
 It checks whether the origin country belongs to the claimed agreement, whether the goods were shipped from outside the agreement, and whether the import's characteristics fit its declared origin.
 We combine these checks and give greater weight to claims with larger estimated tariff savings.
 We score claims from 2013 to 2025 with an identifiable agreement and a known foreign origin country, excluding Colombian and free-zone origins.
 
-### Agreement membership
+#### Agreement membership
 
 The first check compares the declared origin country with the claimed agreement's membership in the month of import.
 We compiled a reference table (`agreement_member_dates.csv`) listing each agreement's member countries and the months when their membership began or ended.
@@ -24,7 +24,7 @@ The membership measure, $c_{1,i}$, follows @tbl-agreement-membership.
 The transition category covers UK claims under the EU agreement code and Venezuelan claims under the Andean Community code during the periods recorded in the reference table.
 The lower values allow for changes in agreement codes and timing differences between dispatch and import.
 
-### Shipping path
+#### Shipping path
 
 The second check identifies imports shipped from outside the claimed agreement when the origin country's membership measure is below 1.
 It uses the same membership and transition rules to classify the shipped-from country.
@@ -47,7 +47,7 @@ For example, this gives less weight to goods from a landlocked member country ro
 Colombia and Colombian free zones are not classified as outside, and an unknown shipped-from country does not trigger this check.
 The seller country does not contribute to the check.
 
-### Origin country model
+#### Origin country model
 
 The third check estimates how well an import's characteristics fit its declared origin country.
 We fit a multinomial logistic regression in Spark MLlib using HS4 product heading, customs office, transport mode, vessel flag, the product chapter–customs office interaction, and log-transformed CIF value and net weight.
@@ -78,7 +78,7 @@ $$ {#eq-agreement-origin-check}
 
 An anomaly value of 1 or less receives 0, a value of 2 receives 0.5, and a value of 3 or more receives 1.
 
-### Combined measure
+#### Combined measure
 
 We combine the three checks so that either one strong indication or several weaker indications can raise the result,
 
@@ -89,7 +89,7 @@ $$ {#eq-agreement-combined}
 For example, two checks of 0.5 and one of 0 produce a combined measure of 0.75.
 If any check reaches 1, the combined measure also reaches 1.
 
-### Tariff savings and final score
+#### Tariff savings and final score
 
 We weight the combined measure by the claim's estimated tariff saving.
 The comparison rate is the median tariff rate paid on imports of the same HS6 product without an agreement claim during the previous 12 months.

@@ -1,0 +1,202 @@
+## Supplementary signal evaluation {#sec-validation-details}
+
+### Routing
+
+#### Model comparison
+
+The first test changed only the shipped-from country, using either a country drawn from another import or a major trading hub.
+Models trained on a sample of 2019 imports then ranked January 2020 imports, including the altered lines, by the shipped-from anomaly measure.
+Logistic regression with the origin–product chapter interaction placed 32.5% of the random-country changes and 30.2% of the hub changes in the highest-scoring 1% (@tbl-routing-model-comparison).
+It improved on smoothed route counts and performed similarly to or better than the random forest in this test.
+
+| Method | Random-country changes in top 1% | Hub changes in top 1% |
+|:--|--:|--:|
+| Smoothed route counts | 25.6% | 21.8% |
+| Logistic regression | 31.9% | 28.7% |
+| Logistic regression with origin–chapter interaction | 32.5% | 30.2% |
+| Random forest | 29.1% | 29.7% |
+
+: Share of altered imports in the highest-scoring 1% of the January 2020 test data, using the shipped-from model alone. {#tbl-routing-model-comparison}
+
+#### Changes to the full route
+
+A second test changed country fields to represent three routing patterns and ranked imports by the sum of the shipped-from and seller-country anomaly measures.
+For the hub-routing cases, direct imports were assigned a shipping hub and an invoicing hub.
+For the seller-country cases, the seller was moved to an invoicing country that matched neither the origin nor the shipped-from country.
+For the origin-disguise cases, Chinese goods were assigned an origin in Vietnam, Malaysia, Thailand, Indonesia, or Cambodia while retaining a Chinese shipped-from or seller country.
+
+| Altered pattern | Altered lines | In top 1% | In top 3% |
+|:--|--:|--:|--:|
+| Shipping and invoicing hubs added | 879 | 80.9% | 95.7% |
+| Seller moved to an unrelated invoicing country | 1,351 | 28.5% | 68.2% |
+| Chinese origin replaced by a Southeast Asian origin | 977 | 5.2% | 18.5% |
+
+: Share of each altered pattern in the highest-scoring 1% and 3% of the January 2020 test data, using the combined route anomaly measure before context adjustments. {#tbl-routing-planted}
+
+Both routing tests used the earlier country-based outcome classes.
+The final encoding described in @sec-methods-routing groups matching countries into shared outcomes, such as “same as origin.”
+The saved tests have not evaluated that change or the context adjustments, so they establish how the development models responded to these patterns rather than the final signal's detection rate.
+
+<!-- Sources: outputs/routing_planted_test_results.csv and outputs/routing_typology_planted_test_results.csv (method=logistic, score=route). Pattern counts are recorded in code/scoring/routing-methodology.md. Test definitions and pooled ranking cutoffs are in code/scoring/route_planted_anomaly_test.py and code/scoring/route_typology_planted_test.py. These scripts use country outcomes, unlike the final shape_label function in routing-scoring.ipynb. -->
+
+### Trade agreements
+
+#### Altered claims
+
+The test used January–February 2020 imports and an origin model trained on earlier years.
+Two sets copied Chinese imports without preference claims and assigned them a member origin and agreement.
+One retained China as the shipped-from and seller countries, while the other changed both to match the new origin.
+The third set copied existing claims and assigned an agreement that excluded their origin country.
+All altered claims were assigned a zero tariff rate, and the source imports met a minimum estimated saving of five percentage points.
+Member countries and agreements were sampled in proportion to their frequency among observed claims.
+
+| Altered claim | Lines | Score of at least 0.5 | Above observed claims' monthly 99th percentile |
+|:--|--:|--:|--:|
+| Member origin, shipped from and sold from China | 1,500 | 100.0% | 79.7% |
+| Agreement excludes the origin country | 1,500 | 100.0% | 77.3% |
+| Origin, shipped-from, and seller countries all changed to a member | 1,500 | 50.9% | 44.1% |
+| Observed claims | 81,062 | 1.7% | 1.0% |
+
+: Trade agreement scores for altered and observed claims, January–February 2020. The last column uses a separate cutoff for each month, calculated from observed claims. {#tbl-agreement-planted}
+
+The first two patterns directly trigger the shipping-path or membership check.
+The third relies on the origin model because the country fields agree with the claimed preference.
+Its lower detection rate shows the difficulty of identifying an altered origin when the rest of the declared route is consistent.
+The test preserves the original product, customs office, transport mode, vessel flag, value, and weight, so it does not cover cases where those characteristics also change.
+
+#### Origin model checks
+
+A separate comparison trained logistic regression and random forest models on a 10% sample of 2019 imports and compared them with historical origin–product counts.
+Using each method's 99th-percentile cutoff among observed claims, logistic regression identified 31.3% of the fully relabeled cases, compared with 27.1% for counts and 12.9% for the random forest.
+This comparison evaluated the origin anomaly measure alone, before combining checks or weighting by tariff savings.
+
+In the three-year training run, adjusting the anomaly measure for each origin's training share increased detection of fully relabeled cases above the observed claims' 99th percentile from 43.7% to 55.5%.
+For cases relabeled as US goods, it increased from 22.3% to 55.2%.
+These percentages also concern the origin measure alone, which explains why they differ from the final-score results in @tbl-agreement-planted.
+The scoring cutoffs were chosen to retain approximately the earlier 1.7% flag rate on observed claims in the test months, so those months served as development data rather than an independent final evaluation.
+
+<!-- Sources: outputs/agreement_sample_fakes_results.csv, outputs/agreement_origin_model_test_results.csv (fake=relabeled origin, group=all), and outputs/agreement_sample_surprise_adjustment.csv. Construction and percentile definitions are in agreement-scoring.ipynb, section 9. Cutoff selection is documented under Limits in code/scoring/agreement-methodology.md. -->
+
+### Prices
+
+#### Stability
+
+The share of scored lines flagged (a score of 0.5 or more) stayed between 0.64% and 0.88% every year from 2013 to 2025, or 0.74% overall.
+It held steady even in 2021 and 2022, when 26–27% of scored lines were in products whose typical price had moved by about 25% or more in a year, compared with 12–16% in the years before.
+
+#### Shipment size
+
+If the size adjustment works, the median $z$ should be close to 0 at every shipment weight.
+
+| Shipment weight | No adjustment | One slope for all products | Final score | Flagged by final score |
+|:--|--:|--:|--:|--:|
+| 1–10 kg | 0.51 | 0.00 | −0.04 | 0.91% |
+| 10–100 kg | 0.10 | 0.11 | 0.04 | 0.69% |
+| 100 kg–1 t | −0.29 | 0.06 | −0.01 | 0.67% |
+| 1–10 t | −0.48 | 0.01 | 0.01 | 0.66% |
+| 10–100 t | −0.55 | 0.05 | 0.00 | 0.67% |
+| Over 100 t | −0.59 | 0.47 | 0.31 | 0.32% |
+
+: Median $z$ by shipment weight, 2013–2025, and the share of lines flagged by the final score. The first two columns are from the exploratory analysis, which included fuel and had no market shift. {#tbl-price-size}
+
+Without an adjustment, large shipments looked cheap (@tbl-price-size).
+In the final score, the median stays within 0.04 of zero up to 100 t, which covers 99% of scored lines.
+Heavier shipments still look slightly expensive, so the score may miss some under-invoicing in the largest bulk shipments.
+
+#### Subgroups
+
+| Subgroup | Share of lines | Flagged cheap | Flagged expensive | Flagged in total |
+|:--|--:|--:|--:|--:|
+| **All scored lines** | 100% | 0.41% | 0.33% | 0.74% |
+| Compared at 10-digit level | 83.5% | 0.42% | 0.34% | 0.76% |
+| Compared at HS6 level | 4.5% | 0.76% | 0.60% | 1.36% |
+| Compared at HS4 level | 12.0% | 0.14% | 0.17% | 0.31% |
+| Colombian or free-zone origin | 0.6% | 1.70% | 1.32% | 3.02% |
+| Net weight probably estimated | 31.5% | 0.51% | 0.24% | 0.75% |
+| Likely government importer | 0.4% | 0.23% | 2.41% | 2.64% |
+
+: Share of scored lines flagged, by subgroup, 2013–2025. Subgroups overlap. {#tbl-price-subgroups}
+
+Goods of Colombian or free-zone origin and likely government importers are flagged three to four times as often as average (@tbl-price-subgroups).
+Both are under 1% of lines, but their flags need extra care: government purchases, for example, may be specialized goods that cost more than others under the same code.
+
+#### Planted prices
+
+To see what the score can detect, we multiplied the prices of a random 1% of scored lines (350,207) by known factors and scored them again against the same expected prices.
+
+| Price multiplied by | Flagged (0.5 or more) | Any score above 0 |
+|:--|--:|--:|
+| 0.1 | 22.3% | 71.9% |
+| 0.2 | 10.6% | 50.4% |
+| 0.5 | 2.4% | 19.2% |
+| 1 (unchanged) | 0.75% | 8.3% |
+| 2 | 2.4% | 18.9% |
+| 5 | 10.4% | 50.4% |
+| 10 | 22.0% | 71.9% |
+
+: Share of planted lines that the score catches, by size of the price change. {#tbl-price-planted}
+
+
+
+#### Manual review
+
+We read the 25 flagged lines with the largest dollar gap on each side, leaving out prices 100 times or more above or below the expected price.
+
+The cheap side gives plausible leads.
+Of its 25 lines, 17 were phones and laptops from China declared at USD 3 to 11 per kilogram, when USD 160 to 240 was expected.
+This could be under-invoicing, or cheaper goods such as accessories declared under the wrong code.
+
+The expensive side mostly shows a weakness of the method.
+In 22 of its 25 lines, including 18 of aircraft engines, the product was compared with a whole HS4 heading of unlike goods.
+Halving HS4 scores didn't remove them, because an extreme price still reaches exactly 0.5, the cut-off for a flag.
+
+These are the largest gaps, not a random sample, so they don't show how accurate the other flags are.
+
+### Products by city
+
+#### Agreement with other references
+
+To test whether the score picks up real mismatches, we need something that says whether a product fits its importer. The data offers two such references, both used earlier in the exploratory analysis (@sec-eda-city-product), the importer's own past imports and the importer's sector. If the score works, its highest-scoring lines should match these references more often than lines in general. They should also match more often than a control that only looks at how rare a product is nationally, since otherwise the city would add nothing.
+
+| Reference | Period | Score's lift over chance | Control's lift over chance |
+|:--|:--|--:|--:|
+| Importer's past imports | 2014–2022 | 5.5 | 4.1 |
+| Importer's sector, non-trade | 2012 (7 months) | 6.3 | 0.0 |
+| Importer's sector, wholesale and retail | 2012 (7 months) | 6.5 | 0.1 |
+| Importer's sector | February 2014 | 6.9 | 0.0 |
+| Importer's sector | May 2015 | 5.9 | 0.0 |
+| Importer's sector | November 2020 | 3.1 | 0.0 |
+| Importer's sector | May 2023 | 10.5 | 0.0 |
+
+: How many times more often the top 1% of lines by each method match the reference than lines in general. A lift of 1 means no relationship. The 2012 rows use department scores computed within the same seven months, since 2012 has no city codes or earlier year. {#tbl-val-cp-references}
+
+The sector reference is the stronger test of the two, because the importer's sector is what the signal was originally meant to use. Here the score does well. In 2012, for example, 3.4% of its top lines from non-trade importers were mismatches by sector, compared with 0.54% of all their lines, which gives a lift of 6.3 (@tbl-val-cp-references). Across all the months with sector codes, the lift ranges from about 3 to 10. The control finds almost no sector mismatches, so knowing the location adds something that national rarity alone does not. That comparison is an easy one to win, though, because a product that is rare nationally can hardly ever count as a sector mismatch, so the lift over chance is the better measure.
+
+The firm reference, in the first row of @tbl-val-cp-references, gives a more modest result. The score's top lines match it 5.5 times as often as chance, compared with 4.1 times for the control. The score comes out ahead in every year, but when all lines are ranked rather than just the top 1%, the control does slightly better (an AUC of 0.68 against 0.62). Part of the reason is the prior. Without it, the lift would be higher (8.3), because every product a city never imported would go straight to the top, and those are usually new to the firm as well. The prior gives up some of that agreement in return for treating small cities more fairly.
+
+#### City size
+
+Whether that trade-off is worth it depends on how well the prior does its job. The exploratory rules flagged small cities far more often than large ones, so we compared how often lines from cities of different sizes reach the top 1% with how often the never-imported rule would have flagged them.
+
+| City's rows in the previous twelve months | In the top 1% by score | Never imported by the city |
+|:--|--:|--:|
+| Under 1,000 | 1.5% | 17.2% |
+| 1,000 to 10,000 | 2.9% | 2.6% |
+| 10,000 to 100,000 | 2.5% | 0.35% |
+| 100,000 or more | 0.5% | 0.02% |
+
+: Share of lines picked out by the score and by the never-imported rule, by city size, 2014–2025. {#tbl-val-cp-size}
+
+The never-imported rule picks out lines in the smallest cities about 1,000 times as often as in the largest, while for the score the gap is only about 3 times (@tbl-val-cp-size). Still, the bias is not completely gone. Lines in mid-sized cities reach the top 1% about five times as often as those in the largest cities, which import nearly everything and so rarely look unusual.
+
+#### Stability
+
+A useful score should also behave the same way from one year to the next, because a sudden jump would point to a problem in the data rather than a change in trade. We found no such jumps. Each year from 2014 to 2025, between 0.20% and 0.26% of city-level lines score 0.9 or more.
+
+The score also depends on two settings we chose ourselves, the prior and the length of the history window, but for the most part the same lines come out on top when they change. Changing the prior from 1 to 0.5, 2 or 5 keeps 87% to 96% of the top 1%, and using 24 months of history instead of 12 keeps 83% of it. The lift against the firm reference does fall as the prior grows, from 6.2 to 3.7, but that reference favours products a city never imported, so we did not use it to choose the prior.
+
+#### New or long-standing mismatches
+
+So far the tests show that the score finds unusual products, but not whether they have only just become unusual. This matters because a front company might appear as a sudden change in what a city imports. In practice, most of the top lines are not new. About 86% of them come from city–product pairs that reach the top 1% in four or more years, such as machinery parts in Chía, clothing in Cali, and paper in Bogotá. These cities import the products regularly, just less than their size would predict, so a high score often describes a lasting feature of a place rather than a sudden change.
+
+Since new mismatches may be more interesting to an analyst, we tried a version of the score that discounts long-standing ones by dividing each lift by the lift a year earlier. It agreed more with the firm reference (7.0 against 5.5), which rewards newness, but less with the sector reference in all three months tested. It also brought back much of the small-city bias, with the gap between the smallest and largest cities growing from about 3 times to about 20. We therefore kept the original score and report the earlier score in its own column, so that an analyst can still see which mismatches are new.
