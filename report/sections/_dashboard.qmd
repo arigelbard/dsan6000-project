@@ -1,7 +1,7 @@
 ## Dashboard {#sec-dashboard}
 
 The dashboard turns the scores into watchlists that a customs analyst can work through.
-It is a Streamlit app covering January 2013 to December 2025.
+It is a Streamlit app covering January 2013 to December 2025. [Here](https://dsan6000-project-egxbv8chngxtgsnmpv3ovf.streamlit.app/) is the link to the full dashboard. 
 
 ### Who it is for
 
