@@ -71,7 +71,7 @@ We retain each component so an analyst can see which part of the route contribut
 
 #### Context adjustments
 
-The combined route anomaly measures unusualnes, while the context adjustments give additional weight to selected patterns that may warrant review.
+The combined route anomaly measures unusualness, while the context adjustments give additional weight to selected patterns that may warrant review.
 Each applicable condition in @tbl-routing-context adds points to the combined anomaly measure, and $b_i$ denotes their sum.
 
 | Context | Condition | Points |
@@ -85,16 +85,16 @@ Each applicable condition in @tbl-routing-context adds points to the combined an
 
 **Notes.** The sources below inform the indicators, and the point weights (3, 2, 1, and 1) are author choices, not weights prescribed by those sources or estimated from confirmed fraud cases.
 
-\* **Jurisdiction list:** Colombia's Decreto 1966 de 2014, as amended by Decreto 2095 de 2014, supplies the list used through 2024; Decreto 1496 de 2024 supplies its replacement from January 2025 [@colombia2014decreto1966; @colombia2024decreto1496].
+**Jurisdiction list:** Colombia's Decreto 1966 de 2014, as amended by Decreto 2095 de 2014, supplies the list used through 2024; Decreto 1496 de 2024 supplies its replacement from January 2025 [@colombia2014decreto1966; @colombia2024decreto1496].
 The project applies the 2014 list retrospectively to earlier years, excludes Hong Kong and Panama, and adds the British Virgin Islands, Cayman Islands, and Bermuda throughout, based on the top three jurisdictions in the 2021 Corporate Tax Haven Index [@tjn2021cthi].
 
-† **Origin disguise:** FATF/Egmont identifies misleading trade documents and routing without commercial justification as risk indicators [@fatf2021indicators].
+**Origin disguise:** FATF/Egmont identifies misleading trade documents and routing without commercial justification as risk indicators [@fatf2021indicators].
 The specific China-related condition and HS chapter coverage are chosen by the authors in accordance with screening rules documented in the routing methodology. However, the guidance does not prescribe this specific country–product combination.
 
-‡ **Product selection:** The routing EDA documents elevated indirect routing for apparel, footwear, electronics, and beverages.
+**Product selection:** The routing EDA documents elevated indirect routing for apparel, footwear, electronics, and beverages.
 The exact HS selection in this table is defined in the scoring notebook. The adjustment is based on those routing patterns, though it does not establish that the imports involve contraband.
 
-§ **Office selection:** Office names and codes come from DIAN's import declaration instructions, Table 1 [@dian2012importinstructions, p. 58].
+**Office selection:** Office names and codes come from DIAN's import declaration instructions, Table 1 [@dian2012importinstructions, p. 58].
 The project selects Arauca, Ipiales, Leticia, Maicao, Puerto Carreño, Inírida, Puerto Asís, and Cúcuta as border offices.
 
 #### Score
